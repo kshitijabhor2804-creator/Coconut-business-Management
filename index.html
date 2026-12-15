@@ -52,18 +52,19 @@ const day=paymentTotals(dayPayments),month=paymentTotals(monthPayments);
 const editing=editingPaymentIndex!==null?db.payments[editingPaymentIndex]:null;
 const paymentFormDate=editing?.date||selectedDate;
 const paymentFormSpot=editing?.spot||'Spot 1';
-const paymentFormMode=editing?.mode||'Cash';
-h=`<div class="card"><h3>${editing?'Edit payment entry':'Record individual payment'}</h3>
+const editingIsCash=editing?isCash(editing):true;
+const editingCashAmount=editing&&editingIsCash?editing.amount:'';
+const editingOnlineAmount=editing&&!editingIsCash?editing.amount:'';
+h=`<div class="card"><h3>${editing?'Edit payment entry':'Record payment (Cash + Online)'}</h3>
 <form id="payment">${field('Payment date','paymentDate','date',paymentFormDate)}
 <label class="field">Received for<select id="paymentSpot" name="spot">
 ${['Spot 1','Spot 2','Spot 3','Common account'].map(s=>`<option ${paymentFormSpot===s?'selected':''}>${s}</option>`).join('')}
 </select></label>
-<label class="field">Payment mode<select id="paymentMode" name="mode">
-${['Cash','Online (UPI/GPay)','Online (Bank Transfer)','Online (Other)'].map(s=>`<option ${paymentFormMode===s?'selected':''}>${s}</option>`).join('')}
-</select></label>
-${field('Amount received (₹)','paymentAmount','number',editing?.amount??'')}
+<p class="muted">Enter cash, online, or both for the same date. Leave a field blank if no payment was received in that mode.</p>
+${field('Cash received (₹)','cashAmount','number',editingCashAmount)}
+${field('Online received (₹)','onlineAmount','number',editingOnlineAmount)}
 <label class="field">Customer / reference / note (optional)<input name="note" type="text" maxlength="150" value="${safe(editing?.note||'')}" placeholder="Customer name or bill reference"></label>
-<div class="actions"><button class="save">${editing?'Update payment':'＋ Save payment'}</button>${editing?'<button type="button" id="cancelPaymentEdit">Cancel edit</button>':''}</div></form>
+<div class="actions"><button class="save">${editing?'Update payment entry':'＋ Save payment(s)'}</button>${editing?'<button type="button" id="cancelPaymentEdit">Cancel edit</button>':''}</div></form>
 </div>
 <div class="card"><h3>Daily payment summary</h3>
 <label class="field">Choose date<input type="date" id="paymentsHistoryDate" value="${safe(paymentDate)}"></label>
@@ -133,15 +134,27 @@ form('purchase',f=>{db.purchases.push({date:f.get('date'),qty:+f.get('qty'),cost
 form('sale',f=>{let qty=+f.get('qty');if(qty>totals().bought-totals().sold)return alert('Not enough stock recorded.');db.sales.push({date:f.get('date'),spot:f.get('spot'),qty,amount:+f.get('amount')});persist()});
 form('payment',f=>{
 const date=String(f.get('date')||f.get('paymentDate')||'');
-const amount=Number(f.get('amount')??f.get('paymentAmount'));
 const spot=String(f.get('spot')||'');
-const mode=String(f.get('mode')||'');
 const note=String(f.get('note')||'').trim();
+const cashRaw=String(f.get('cashAmount')||'').trim();
+const onlineRaw=String(f.get('onlineAmount')||'').trim();
+const cashAmount=cashRaw===''?0:Number(cashRaw);
+const onlineAmount=onlineRaw===''?0:Number(onlineRaw);
 if(!date)return alert('Choose the payment date.');
-if(!Number.isFinite(amount)||amount<=0)return alert('Enter a payment amount greater than zero.');
-const entry={date,spot,mode,amount,note};
-if(editingPaymentIndex!==null){if(!db.payments[editingPaymentIndex]){editingPaymentIndex=null;return alert('Payment entry not found. Please try again.')}db.payments[editingPaymentIndex]=entry;editingPaymentIndex=null;}
-else db.payments.push(entry);
+if(!Number.isFinite(cashAmount)||cashAmount<0||!Number.isFinite(onlineAmount)||onlineAmount<0)return alert('Enter valid non-negative payment amounts.');
+if(cashAmount<=0&&onlineAmount<=0)return alert('Enter a Cash amount, an Online amount, or both.');
+if(editingPaymentIndex!==null){
+  if(!db.payments[editingPaymentIndex]){editingPaymentIndex=null;return alert('Payment entry not found. Please try again.')}
+  const existing=db.payments[editingPaymentIndex];
+  const mode=isCash(existing)?'Cash':'Online (UPI/GPay)';
+  const amount=isCash(existing)?cashAmount:onlineAmount;
+  if(amount<=0)return alert('For an edited entry, enter an amount in its original mode field.');
+  db.payments[editingPaymentIndex]={date,spot,mode,amount,note};
+  editingPaymentIndex=null;
+}else{
+  if(cashAmount>0)db.payments.push({date,spot,mode:'Cash',amount:cashAmount,note});
+  if(onlineAmount>0)db.payments.push({date,spot,mode:'Online (UPI/GPay)',amount:onlineAmount,note});
+}
 selectedDate=date;persist();
 });
 form('addEmployee',f=>{let name=String(f.get('employeeName')||'').trim(),salary=Number(f.get('employeeSalary'));if(!name)return alert('Enter employee name.');if(!Number.isFinite(salary)||salary<0)return alert('Enter a valid monthly salary.');db.staff.push({id:Date.now().toString()+'-'+Math.random().toString(36).slice(2,7),name,salary});persist()});
