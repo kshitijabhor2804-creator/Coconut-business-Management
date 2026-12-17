@@ -1,195 +1,194 @@
 <!doctype html>
 <html lang="en">
 <head>
-  
-<link rel="manifest" href="/Coconut-business-Management/manifest.json">
-<meta name="theme-color" content="#087f8c">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Coconut Business Manager">
-      
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#087f8c"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Coconut Business Manager">
+<link rel="manifest" href="/Coconut-business-Management/manifest.json">
 <title>Coconut Business Manager</title>
 <style>
-:root{font-family:system-ui,Arial;color:#172b24;background:#f3f7f4}*{box-sizing:border-box}body{margin:0}.top{background:#174b39;color:white;padding:22px 18px}.top h1{margin:0;font-size:23px}.top p{margin:6px 0 0;font-size:13px;opacity:.85}.wrap{max-width:900px;margin:auto;padding:14px}.nav{display:flex;gap:8px;overflow:auto;margin:12px 0}.nav button,button{border:0;border-radius:9px;padding:11px 14px;background:#e1ebe5;color:#174b39;font-weight:650;white-space:nowrap;cursor:pointer}.nav button.active,.save{background:#176b4a;color:white}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.card{background:white;border:1px solid #dce7df;border-radius:13px;padding:14px;margin-bottom:12px}.muted{color:#64766c;font-size:12px}.big{font-size:23px;font-weight:750;margin-top:5px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.field{display:block;font-size:13px;font-weight:650;margin:12px 0}.field input,.field select{display:block;width:100%;padding:11px;border:1px solid #cbd9d0;border-radius:8px;margin-top:5px;background:white;font:inherit}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid #e4ece6}.scroll{overflow:auto}.notice{background:#fff7df;border:1px solid #ead79d;border-radius:10px;padding:12px;font-size:12px;line-height:1.5;margin:12px 0}.spot{background:#f0f6f2;border-radius:10px;padding:12px;margin:10px 0}.actions{display:flex;gap:8px;flex-wrap:wrap}.status{padding:8px;border-radius:8px;background:#e5f4e9;margin:8px 0;font-size:13px}.danger{background:#ffefed;color:#8b2118}.smallbtn{padding:7px 9px;font-size:12px;margin:2px}.editbtn{background:#e7f0ff;color:#164b83}@media(min-width:650px){.cards{grid-template-columns:repeat(4,1fr)}}
+:root{font-family:system-ui,Arial;color:#172b24;background:#f3f7f4}*{box-sizing:border-box}body{margin:0}.top{background:#174b39;color:white;padding:22px 18px}.top h1{margin:0;font-size:23px}.top p{margin:6px 0 0;font-size:13px;opacity:.85}.wrap{max-width:1050px;margin:auto;padding:14px}.nav{display:flex;gap:8px;overflow:auto;margin:12px 0}.nav button,button{border:0;border-radius:9px;padding:10px 13px;background:#e1ebe5;color:#174b39;font-weight:650;white-space:nowrap;cursor:pointer}.nav button.active,.save{background:#176b4a;color:white}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.card{background:white;border:1px solid #dce7df;border-radius:13px;padding:14px;margin-bottom:12px}.muted{color:#64766c;font-size:12px}.big{font-size:23px;font-weight:750;margin-top:5px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.field{display:block;font-size:13px;font-weight:650;margin:12px 0}.field input,.field select{display:block;width:100%;padding:11px;border:1px solid #cbd9d0;border-radius:8px;margin-top:5px;background:white;font:inherit}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid #e4ece6;vertical-align:top}.scroll{overflow:auto}.notice{background:#fff7df;border:1px solid #ead79d;border-radius:10px;padding:12px;font-size:12px;line-height:1.5;margin:12px 0}.spot{background:#f0f6f2;border-radius:10px;padding:12px;margin:10px 0}.actions{display:flex;gap:8px;flex-wrap:wrap}.danger{background:#ffefed;color:#8b2118}.smallbtn{padding:7px 9px;font-size:12px;margin:2px}.editbtn{background:#e7f0ff;color:#164b83}.status{padding:10px;border-radius:8px;background:#e5f4e9;margin:8px 0;font-size:13px}.warn{background:#fff1df;border:1px solid #efd0a3}.good{background:#e5f4e9;border:1px solid #b9dfc4}.field input[type=checkbox]{display:inline;width:auto;margin-right:7px}.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.inline input{max-width:190px}.muted a{color:inherit}@media(min-width:650px){.cards{grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:repeat(3,1fr)}}
 </style></head>
 <body>
-<header class="top"><h1>🥥 Coconut Business Manager</h1><p>One vehicle · Spot 1 · Spot 2 · Spot 3 · Two partners · Employee management</p></header>
+<header class="top"><h1>🥥 Coconut Business Manager</h1><p>One vehicle · Spot 1 · Spot 2 · Spot 3 · Partners · Employee management</p></header>
 <main class="wrap">
-<div class="notice"><b>Important:</b> This version saves records in this browser only. It is not connected to Supabase yet, so records will not automatically sync between partners or devices. Connect Supabase before using this as your shared official ledger.</div>
-<section class="cards"><div class="card"><div class="muted">Total sales</div><div class="big" id="totalSales">₹0</div></div><div class="card"><div class="muted">Coconuts sold</div><div class="big" id="sold">0</div></div><div class="card"><div class="muted">Stock remaining</div><div class="big" id="stock">0</div></div><div class="card"><div class="muted">Money received</div><div class="big" id="received">₹0</div></div></section>
-<nav class="nav" id="nav"><button class="active" data-page="dashboard">Dashboard</button><button data-page="purchase">Purchase</button><button data-page="sales">Sales</button><button data-page="payments">Payments</button><button data-page="staff">Staff & Attendance</button><button data-page="reports">Reports</button></nav>
+<div class="notice"><b>Data storage:</b> This version preserves records in this browser using local storage. It does not sync automatically between partners/devices. Use Backup regularly and keep the backup file safely. For shared live access, connect the app to Supabase.</div>
+<section class="cards">
+<div class="card"><div class="muted">Total sales</div><div class="big" id="totalSales">₹0</div></div>
+<div class="card"><div class="muted">Coconuts sold</div><div class="big" id="sold">0</div></div>
+<div class="card"><div class="muted">Stock remaining</div><div class="big" id="stock">0</div></div>
+<div class="card"><div class="muted">Money received</div><div class="big" id="received">₹0</div></div>
+</section>
+<nav class="nav" id="nav">
+<button class="active" data-page="dashboard">Dashboard</button><button data-page="purchase">Purchase</button><button data-page="sales">Sales</button><button data-page="payments">Payments</button><button data-page="stock">Stock & Wastage</button><button data-page="expenses">Expenses</button><button data-page="staff">Staff & Attendance</button><button data-page="reports">Reports & Profit</button><button data-page="data">Backup & Export</button>
+</nav>
 <div id="page"></div><p class="muted" style="text-align:center">Coconut Business Management</p></main>
 <script>
-const key='coconut-business-preview-v2';
-let db=JSON.parse(localStorage.getItem(key)||'null')||{purchases:[],sales:[],payments:[],staff:[],attendance:[],expenses:[]};
-// Preserve any employee and transaction data from the first version on this browser.
-try{const old=JSON.parse(localStorage.getItem('coconut-business-preview-v1')||'null');if(old){db.purchases=db.purchases.length?db.purchases:(old.purchases||[]);db.sales=db.sales.length?db.sales:(old.sales||[]);db.payments=db.payments.length?db.payments:(old.payments||[]);db.staff=db.staff.length?db.staff:(old.staff||[]);db.expenses=db.expenses.length?db.expenses:(old.expenses||[]);db.attendance=db.attendance.length?db.attendance:(old.attendance||[]);}}catch(e){}
-if(!Array.isArray(db.purchases))db.purchases=[];if(!Array.isArray(db.sales))db.sales=[];if(!Array.isArray(db.payments))db.payments=[];if(!Array.isArray(db.staff))db.staff=[];if(!Array.isArray(db.attendance))db.attendance=[];if(!Array.isArray(db.expenses))db.expenses=[];
-let current='dashboard';let selectedDate=new Date().toLocaleDateString('en-CA');let editingPaymentIndex=null;
+'use strict';
+const KEY='coconut-business-preview-v3', OLD='coconut-business-preview-v2', OLDER='coconut-business-preview-v1';
+const blank=()=>({purchases:[],sales:[],payments:[],staff:[],attendance:[],expenses:[],wastage:[],stockOpenings:{},stockAdjustments:[],meta:{version:3}});
+let db;
+try{db=JSON.parse(localStorage.getItem(KEY)||'null')||JSON.parse(localStorage.getItem(OLD)||'null')||JSON.parse(localStorage.getItem(OLDER)||'null')||blank()}catch(e){db=blank()}
+// Carry forward any older v1 records that may not have been copied into a partially populated v2 store.
+try{const legacy=JSON.parse(localStorage.getItem(OLDER)||'null');if(legacy){for(const k of ['purchases','sales','payments','staff','attendance','expenses'])if(Array.isArray(legacy[k])&&(!Array.isArray(db[k])||db[k].length===0))db[k]=legacy[k]}}catch(e){}
+const base=blank(); for(const k of Object.keys(base)){if(db[k]===undefined)db[k]=base[k]}
+for(const k of ['purchases','sales','payments','staff','attendance','expenses','wastage','stockAdjustments'])if(!Array.isArray(db[k]))db[k]=[];
+if(!db.stockOpenings||typeof db.stockOpenings!=='object')db.stockOpenings={};
+db.meta=db.meta||{version:3};
+let current='dashboard', selectedDate=new Date().toLocaleDateString('en-CA'), editingPaymentIndex=null;
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
 const sum=(a,k)=>a.reduce((s,x)=>s+Number(x[k]||0),0);
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isCash=x=>String(x.mode||'').trim().toLowerCase()==='cash';
-const paymentTotals=items=>({cash:sum(items.filter(isCash),'amount'),online:sum(items.filter(x=>!isCash(x)),'amount'),total:sum(items,'amount')});
+const paymentTotals=a=>({cash:sum(a.filter(isCash),'amount'),online:sum(a.filter(x=>!isCash(x)),'amount'),total:sum(a,'amount')});
 const totals=()=>({bought:sum(db.purchases,'qty'),sold:sum(db.sales,'qty'),sales:sum(db.sales,'amount'),received:sum(db.payments,'amount'),cost:sum(db.purchases,'cost')});
-function persist(){localStorage.setItem(key,JSON.stringify(db));render()}
-function field(label,id,type='number',value=''){return `<label class="field">${label}<input id="${id}" name="${id}" type="${type}" value="${safe(value)}" ${type==='number'?'min="0" step="any"':''} required></label>`}
+const id=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+function persist(){db.meta.version=3;localStorage.setItem(KEY,JSON.stringify(db));render()}
+function field(label,id,type='number',value='',required=true){return `<label class="field">${label}<input id="${id}" name="${id}" type="${type}" value="${safe(value)}" ${type==='number'?'min="0" step="any"':''} ${required?'required':''}></label>`}
 function table(rows,heads){return rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x??'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="muted">No entries yet.</p>'}
-function historyTable(type,items,dateInputId,columns,heads){
-const date=document.getElementById(dateInputId)?.value||selectedDate;
-const shown=items.map((item,index)=>({item,index})).filter(o=>!date||o.item.date===date);
-if(!shown.length)return '<p class="muted">No entries for this date.</p>';
-return `<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}<th>Action</th></tr></thead><tbody>${shown.map(o=>`<tr>${columns(o.item).map(x=>`<td>${x??'—'}</td>`).join('')}<td><button type="button" class="danger smallbtn" data-delete-entry="${type}" data-entry-index="${o.index}">Delete</button></td></tr>`).join('')}</tbody></table></div>`;
+function dateFilter(id){return `<label class="field">Filter by date<input type="date" id="${id}" value="${safe(selectedDate)}"></label>`}
+function actionButtons(type,index){return `<button type="button" class="editbtn smallbtn" data-edit="${type}" data-index="${index}">Edit</button><button type="button" class="danger smallbtn" data-delete="${type}" data-index="${index}">Delete</button>`}
+const specs={
+ purchase:{bucket:'purchases',fields:[['date','Date','date'],['qty','Quantity','number'],['cost','Purchase cost (₹)','number'],['transport','Transport cost (₹)','number'],['supplier','Supplier','text']],label:'purchase'},
+ sale:{bucket:'sales',fields:[['date','Date','date'],['spot','Spot','select'],['qty','Quantity','number'],['amount','Sales amount (₹)','number']],label:'sale'},
+ payment:{bucket:'payments',fields:[['date','Date','date'],['spot','Account / spot','select'],['mode','Mode','select'],['amount','Amount (₹)','number'],['note','Note','text']],label:'payment'},
+ expense:{bucket:'expenses',fields:[['date','Date','date'],['category','Category','select'],['description','Description','text'],['amount','Amount (₹)','number']],label:'expense'},
+ wastage:{bucket:'wastage',fields:[['date','Date','date'],['qty','Wasted coconuts','number'],['reason','Reason','text']],label:'wastage'},
+ attendance:{bucket:'attendance',fields:[['date','Date','date'],['employeeName','Employee','text'],['status','Status','select']],label:'attendance'},
+ staff:{bucket:'staff',fields:[['name','Employee name','text'],['salary','Monthly salary (₹)','number']],label:'employee'}
+};
+function editRecord(type,index){
+ const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
+ const vals={...row};
+ for(const [key,label,kind] of spec.fields){
+  let v=vals[key]??'';
+  if(key==='spot'){v=prompt(label+' (Spot 1, Spot 2, Spot 3, Common account)',v);if(v===null)return}
+  else if(key==='mode'){v=prompt('Mode (Cash or Online)',v);if(v===null)return}
+  else if(key==='category'){v=prompt('Category (Salary, Transport, Rent, Maintenance, Other)',v);if(v===null)return}
+  else if(key==='status'){v=prompt('Status (Present or Absent)',v);if(v===null)return}
+  else {v=prompt(label,v);if(v===null)return}
+  if(kind==='number'){v=Number(v);if(!Number.isFinite(v)||v<0)return alert('Enter a valid non-negative number.')}
+  vals[key]=v;
+ }
+ if(type==='sale'&&Number(vals.qty)>availableStock()+Number(row.qty||0))return alert('Sale quantity cannot exceed available stock.');
+ db[spec.bucket][index]=vals;persist();
 }
-function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function deleteRecord(type,index){
+ const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
+ if(confirm(`Delete this ${spec.label} record? This cannot be undone unless you have a backup.`)){db[spec.bucket].splice(index,1);persist()}
+}
+function history(type,dateId,cols,heads){
+ const spec=specs[type],date=document.getElementById(dateId)?.value||selectedDate;
+ const rows=db[spec.bucket].map((x,i)=>({x,i})).filter(o=>!date||o.x.date===date);
+ return rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr>${cols(o.x).map(v=>`<td>${v??'—'}</td>`).join('')}<td>${actionButtons(type,o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No records for this date.</p>';
+}
+function availableStock(){return sum(db.purchases,'qty')-sum(db.sales,'qty')-sum(db.wastage,'qty')+sum(db.stockAdjustments.filter(x=>x.direction==='in'),'qty')-sum(db.stockAdjustments.filter(x=>x.direction==='out'),'qty')}
+function monthRecords(bucket,month){return db[bucket].filter(x=>String(x.date||'').slice(0,7)===month)}
+function openingFor(month){return db.stockOpenings[month]||null}
+function profitFor(month){
+ const opening=openingFor(month), purchases=monthRecords('purchases',month), sales=monthRecords('sales',month), waste=monthRecords('wastage',month), expenses=monthRecords('expenses',month);
+ const missing=[];
+ if(!opening||opening.qty===undefined||opening.value===undefined||opening.qty===''||opening.value==='')missing.push('Opening stock quantity and value');
+ if(purchases.some(x=>x.transport===undefined||x.transport===null||x.transport===''))missing.push('Transport cost for one or more purchases (legacy purchase records need review)');
+ if(purchases.some(x=>x.cost===undefined||x.cost===''||!Number.isFinite(Number(x.cost))))missing.push('Purchase cost records');
+ if(sales.some(x=>x.qty===undefined||x.amount===undefined))missing.push('Sales records');
+ if(waste.some(x=>x.qty===undefined))missing.push('Wastage records');
+ const closingQty=Number(opening?.qty||0)+sum(purchases,'qty')-sum(sales,'qty')-sum(waste,'qty');
+ const availableQty=Number(opening?.qty||0)+sum(purchases,'qty');
+ const availableValue=Number(opening?.value||0)+sum(purchases,'cost')+sum(purchases,'transport');
+ if(closingQty<0)missing.push('Stock reconciliation (closing stock is negative)');
+ if(availableQty<0||availableValue<0)missing.push('Valid stock valuation');
+ const avgCost=availableQty>0?availableValue/availableQty:0;
+ const closingValue=Math.max(0,closingQty)*avgCost;
+ const costConsumed=availableValue-closingValue;
+ const salary=sum(expenses.filter(x=>String(x.category).toLowerCase()==='salary'),'amount');
+ const other=sum(expenses.filter(x=>String(x.category).toLowerCase()!=='salary'),'amount');
+ const salesAmount=sum(sales,'amount');
+ const confirmed=!!db.meta.monthlyComplete?.[month];
+ if(!confirmed)missing.push('Month-end completeness confirmation');
+ return {missing,closingQty,closingValue,costConsumed,salary,other,salesAmount,profit:salesAmount-costConsumed-salary-other,confirmed,avgCost};
+}
 function render(){
-let t=totals();
-document.getElementById('totalSales').textContent=money(t.sales);document.getElementById('sold').textContent=t.sold;document.getElementById('stock').textContent=t.bought-t.sold;document.getElementById('received').textContent=money(t.received);
-document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===current));
-let p=document.getElementById('page'),h='';
-if(current==='dashboard')h=`<div class="card"><h3>Business overview</h3><div class="grid">${['Spot 1','Spot 2','Spot 3'].map(s=>{let a=db.sales.filter(x=>x.spot===s);return `<div class="spot"><b>${s}</b><div class="big">${money(sum(a,'amount'))}</div><small>${sum(a,'qty')} coconuts sold</small></div>`}).join('')}</div></div><div class="card"><h3>Summary</h3><p>Purchased: <b>${t.bought}</b> coconuts</p><p>Sold: <b>${t.sold}</b> coconuts</p><p>Sales billed: <b>${money(t.sales)}</b></p><p>Payments received: <b>${money(t.received)}</b></p><p>Uncollected vs sales: <b>${money(t.sales-t.received)}</b></p></div>`;
-if(current==='purchase')h=`<div class="card"><h3>Record purchase</h3><form id="purchase">${field('Date','date','date',selectedDate)}${field('Number of coconuts','qty')}${field('Total purchase cost (₹)','cost')}${field('Supplier (optional)','supplier','text')}<button class="save">Save purchase</button></form></div><div class="card"><h3>Purchase history</h3><label class="field">Filter by date<input type="date" id="purchaseHistoryDate" value="${safe(selectedDate)}"></label><div class="actions"><button type="button" class="danger" id="deletePurchasesDate">Delete all purchases on this date</button></div>${historyTable('purchase',db.purchases,'purchaseHistoryDate',x=>[x.date,x.qty,money(x.cost),safe(x.supplier||'—')],['Date','Qty','Cost','Supplier'])}</div>`;
-if(current==='sales')h=`<div class="card"><h3>Record spot-wise sales</h3><form id="sale"><label class="field">Spot<select id="spot" name="spot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>${field('Date','date','date',selectedDate)}${field('Coconuts sold','qty')}${field('Total sales amount (₹)','amount')}<button class="save">Save sales</button></form></div><div class="card"><h3>Sales history</h3><label class="field">Filter by date<input type="date" id="salesHistoryDate" value="${safe(selectedDate)}"></label><div class="actions"><button type="button" class="danger" id="deleteSalesDate">Delete all sales on this date</button></div>${historyTable('sale',db.sales,'salesHistoryDate',x=>[x.date,safe(x.spot),x.qty,money(x.amount)],['Date','Spot','Qty','Amount'])}</div>`;
-if(current==='payments'){
-const paymentDate=document.getElementById('paymentsHistoryDate')?.value||selectedDate;
-const paymentMonth=paymentDate.slice(0,7);
-const dayPayments=db.payments.filter(x=>x.date===paymentDate);
-const monthPayments=db.payments.filter(x=>String(x.date||'').slice(0,7)===paymentMonth);
-const day=paymentTotals(dayPayments),month=paymentTotals(monthPayments);
-const editing=editingPaymentIndex!==null?db.payments[editingPaymentIndex]:null;
-const paymentFormDate=editing?.date||selectedDate;
-const paymentFormSpot=editing?.spot||'Spot 1';
-const editingIsCash=editing?isCash(editing):true;
-const editingCashAmount=editing&&editingIsCash?editing.amount:'';
-const editingOnlineAmount=editing&&!editingIsCash?editing.amount:'';
-h=`<div class="card"><h3>${editing?'Edit payment entry':'Record payment (Cash + Online)'}</h3>
-<form id="payment">${field('Payment date','paymentDate','date',paymentFormDate)}
-<label class="field">Received for<select id="paymentSpot" name="spot">
-${['Spot 1','Spot 2','Spot 3','Common account'].map(s=>`<option ${paymentFormSpot===s?'selected':''}>${s}</option>`).join('')}
-</select></label>
-<p class="muted">Enter cash, online, or both for the same date. Leave a field blank if no payment was received in that mode.</p>
-${field('Cash received (₹)','cashAmount','number',editingCashAmount)}
-${field('Online received (₹)','onlineAmount','number',editingOnlineAmount)}
-<label class="field">Customer / reference / note (optional)<input name="note" type="text" maxlength="150" value="${safe(editing?.note||'')}" placeholder="Customer name or bill reference"></label>
-<div class="actions"><button class="save">${editing?'Update payment entry':'＋ Save payment(s)'}</button>${editing?'<button type="button" id="cancelPaymentEdit">Cancel edit</button>':''}</div></form>
-</div>
-<div class="card"><h3>Daily payment summary</h3>
-<label class="field">Choose date<input type="date" id="paymentsHistoryDate" value="${safe(paymentDate)}"></label>
-<div class="grid"><div class="spot"><div class="muted">Cash received</div><div class="big">${money(day.cash)}</div></div><div class="spot"><div class="muted">Online received</div><div class="big">${money(day.online)}</div></div></div>
-<p>Total payments received: <b>${money(day.total)}</b></p>
-<p class="muted">${dayPayments.length} individual transaction(s) recorded for this date.</p>
-</div>
-<div class="card"><h3>Monthly payment summary — ${safe(paymentMonth||'Select a date')}</h3>
-<div class="grid"><div class="spot"><div class="muted">Cash received</div><div class="big">${money(month.cash)}</div></div><div class="spot"><div class="muted">Online received</div><div class="big">${money(month.online)}</div></div></div>
-<p>Total payments received this month: <b>${money(month.total)}</b></p>
-<p class="muted">${monthPayments.length} individual transaction(s) in this month.</p>
-</div>
-<div class="card"><h3>Payment history</h3><p class="muted">Choose a date above to see that date's transactions. Edit or delete individual records below.</p>
-${dayPayments.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Account/spot</th><th>Mode</th><th>Note</th><th>Amount</th><th>Action</th></tr></thead><tbody>${dayPayments.map(item=>{const index=db.payments.indexOf(item);return `<tr><td>${safe(item.date)}</td><td>${safe(item.spot)}</td><td>${safe(item.mode)}</td><td>${safe(item.note||'—')}</td><td>${money(item.amount)}</td><td><button type="button" class="editbtn smallbtn" data-edit-payment="${index}">Edit</button><button type="button" class="danger smallbtn" data-delete-entry="payment" data-entry-index="${index}">Delete</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted">No payment entries for this date.</p>'}
-<div class="actions" style="margin-top:12px"><button type="button" class="danger" id="deletePaymentsDate">Delete all payments on this date</button></div>
-</div><div class="notice">Online payments include UPI/GPay, bank transfer, and other non-cash methods. Transactions are entered manually; payments are not imported automatically from your bank or UPI app.</div>`;
+ const t=totals();document.getElementById('totalSales').textContent=money(t.sales);document.getElementById('sold').textContent=t.sold;document.getElementById('stock').textContent=availableStock();document.getElementById('received').textContent=money(t.received);
+ document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===current));
+ let h='',p=document.getElementById('page');
+ if(current==='dashboard'){
+  h=`<div class="card"><h3>Business overview</h3><div class="grid">${['Spot 1','Spot 2','Spot 3'].map(s=>{let a=db.sales.filter(x=>x.spot===s);return `<div class="spot"><b>${s}</b><div class="big">${money(sum(a,'amount'))}</div><small>${sum(a,'qty')} coconuts sold</small></div>`}).join('')}</div></div>
+  <div class="card"><h3>Summary</h3><p>Purchased: <b>${t.bought}</b></p><p>Sold: <b>${t.sold}</b></p><p>Wastage: <b>${sum(db.wastage,'qty')}</b></p><p>Current stock estimate: <b>${availableStock()}</b></p><p>Sales billed: <b>${money(t.sales)}</b></p><p>Payments received: <b>${money(t.received)}</b></p><p>Sales less payments: <b>${money(t.sales-t.received)}</b></p><div class="notice">Sales less payments is not profit. See Reports & Profit for month-end stock-based calculation.</div></div>`;
+ }
+ if(current==='purchase')h=`<div class="card"><h3>Record purchase</h3><form id="purchase">${field('Purchase date','date','date',selectedDate)}${field('Number of coconuts','qty')}${field('Total purchase cost (₹)','cost')}${field('Transport cost for this purchase (₹)','transport','number','0')}${field('Supplier','supplier','text','',false)}<button class="save">Save purchase</button></form></div><div class="card"><h3>Purchase date-wise history</h3>${dateFilter('purchaseDate')}${history('purchase','purchaseDate',x=>[safe(x.date),x.qty,money(x.cost),x.transport===undefined?'<b>Missing</b>':money(x.transport),safe(x.supplier||'—')],['Date','Qty','Purchase cost','Transport','Supplier'])}</div>`;
+ if(current==='sales')h=`<div class="card"><h3>Record spot-wise sales</h3><form id="sale"><label class="field">Spot<select name="spot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>${field('Sales date','date','date',selectedDate)}${field('Coconuts sold','qty')}${field('Total sales amount (₹)','amount')}<button class="save">Save sales</button></form></div><div class="card"><h3>Sales date-wise history</h3>${dateFilter('salesDate')}${history('sale','salesDate',x=>[safe(x.date),safe(x.spot),x.qty,money(x.amount)],['Date','Spot','Qty','Amount'])}</div>`;
+ if(current==='payments'){
+  const date=document.getElementById('paymentsDate')?.value||selectedDate, rows=db.payments.map((x,i)=>({x,i})).filter(o=>o.x.date===date), d=paymentTotals(rows.map(o=>o.x));
+  h=`<div class="card"><h3>Record payment (Cash + Online)</h3><form id="payment">${field('Payment date','paymentDate','date',selectedDate)}<label class="field">Received for<select name="spot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option><option>Common account</option></select></label>${field('Cash received (₹)','cashAmount','number','0')}${field('Online received (₹)','onlineAmount','number','0')}<label class="field">Customer / reference / note<input name="note" type="text"></label><button class="save">Save payment(s)</button></form></div>
+  <div class="card"><h3>Payments date-wise history</h3>${dateFilter('paymentsDate')}<p>Cash: <b>${money(d.cash)}</b> · Online: <b>${money(d.online)}</b> · Total: <b>${money(d.total)}</b></p>${rows.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Spot</th><th>Mode</th><th>Note</th><th>Amount</th><th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr><td>${safe(o.x.date)}</td><td>${safe(o.x.spot)}</td><td>${safe(o.x.mode)}</td><td>${safe(o.x.note||'—')}</td><td>${money(o.x.amount)}</td><td>${actionButtons('payment',o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No payment entries for this date.</p>'}</div>`;
+ }
+ if(current==='stock')h=`<div class="card"><h3>Set monthly opening stock</h3><p class="muted">Enter the quantity and total value of stock available at the start of the month. This is required for a reliable monthly profit calculation.</p><form id="opening"><label class="field">Month<input type="month" name="month" value="${safe(selectedDate.slice(0,7))}" required></label>${field('Opening stock quantity','openingQty')}${field('Opening stock total value (₹)','openingValue')}<button class="save">Save opening stock</button></form></div>
+ <div class="card"><h3>Record stock wastage</h3><form id="wastage">${field('Date','date','date',selectedDate)}${field('Wasted coconuts','qty')}${field('Reason','reason','text','',false)}<button class="save">Save wastage</button></form></div>
+ <div class="card"><h3>Stock date-wise history</h3>${dateFilter('stockDate')}<h4>Purchases / stock inflow</h4>${history('purchase','stockDate',x=>[safe(x.date),'Purchase',x.qty,money(Number(x.cost||0)+Number(x.transport||0))],['Date','Type','Qty','Recorded cost'])}<h4>Sales / stock outflow</h4>${history('sale','stockDate',x=>[safe(x.date),'Sale',x.qty,money(x.amount)],['Date','Type','Qty','Sales'])}<h4>Wastage history</h4>${history('wastage','stockDate',x=>[safe(x.date),x.qty,safe(x.reason||'—')],['Date','Wasted qty','Reason'])}
+ <div class="spot"><b>Current estimated stock:</b> ${availableStock()} coconuts</div>
+ <h4>Monthly opening stock records</h4>${Object.keys(db.stockOpenings).sort().map(m=>`<div class="spot"><b>${safe(m)}</b> · ${db.stockOpenings[m].qty} coconuts · ${money(db.stockOpenings[m].value)} <button class="editbtn smallbtn" data-opening-edit="${safe(m)}">Edit</button><button class="danger smallbtn" data-opening-delete="${safe(m)}">Delete</button></div>`).join('')||'<p class="muted">No opening stock records yet.</p>'}</div>`;
+ if(current==='expenses')h=`<div class="card"><h3>Record salary and other expenses</h3><form id="expense">${field('Expense date','date','date',selectedDate)}<label class="field">Category<select name="category"><option>Salary</option><option>Transport</option><option>Rent</option><option>Maintenance</option><option>Utilities</option><option>Other</option></select></label>${field('Description','description','text','',false)}${field('Amount (₹)','amount')}<button class="save">Save expense</button></form><div class="notice">Enter actual salary paid/accrued as Salary expenses for the relevant month. Employee master salary is not automatically treated as a paid expense, to avoid double counting or assuming payment.</div></div><div class="card"><h3>Expenses date-wise history</h3>${dateFilter('expenseDate')}${history('expense','expenseDate',x=>[safe(x.date),safe(x.category),safe(x.description||'—'),money(x.amount)],['Date','Category','Description','Amount'])}</div>`;
+ if(current==='staff'){
+  const date=document.getElementById('attendanceDate')?.value||selectedDate, attendance=db.attendance.map((x,i)=>({x,i})).filter(o=>o.x.date===date);
+  h=`<div class="card"><h3>Add employee</h3><form id="addEmployee">${field('Employee name','employeeName','text')}${field('Monthly salary reference (₹)','employeeSalary')}<button class="save">Add employee</button></form></div>
+  <div class="card"><h3>Employee list</h3>${db.staff.length?`<div class="scroll"><table><thead><tr><th>Name</th><th>Monthly salary reference</th><th>Actions</th></tr></thead><tbody>${db.staff.map((s,i)=>`<tr><td>${safe(s.name)}</td><td>${money(s.salary)}</td><td>${actionButtons('staff',i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No employees added.</p>'}</div>
+  <div class="card"><h3>Mark daily attendance</h3><label class="field">Attendance date<input id="attendanceDate" type="date" value="${safe(date)}"></label>${db.staff.map(s=>`<div class="spot"><b>${safe(s.name)}</b><select data-attendance-employee="${safe(s.id)}"><option value="Present">Present</option><option value="Absent">Absent</option></select></div>`).join('')}<button class="save" id="saveAttendance" type="button">Save attendance</button></div>
+  <div class="card"><h3>Attendance date-wise history</h3>${dateFilter('attendanceHistoryDate')}${attendance.length?`<div class="scroll"><table><thead><tr><th>Employee</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>${attendance.map(o=>`<tr><td>${safe(o.x.employeeName||db.staff.find(s=>String(s.id)===String(o.x.employeeId))?.name||'Employee')}</td><td>${safe(o.x.date)}</td><td>${safe(o.x.status)}</td><td>${actionButtons('attendance',o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No attendance records for this date.</p>'}</div>`;
+  // Set the saved attendance values after rendering.
+ }
+ if(current==='reports'){
+  const month=document.getElementById('reportMonth')?.value||selectedDate.slice(0,7), pr=profitFor(month), purchases=monthRecords('purchases',month),sales=monthRecords('sales',month),payments=monthRecords('payments',month),expenses=monthRecords('expenses',month),waste=monthRecords('wastage',month), opening=openingFor(month);
+  const spotRows=['Spot 1','Spot 2','Spot 3'].map(s=>[s,sum(sales.filter(x=>x.spot===s),'qty'),money(sum(sales.filter(x=>x.spot===s),'amount'))]);
+  h=`<div class="card"><h3>Monthly business report & profit</h3><label class="field">Select month<input type="month" id="reportMonth" value="${safe(month)}"></label>
+  <div class="grid"><div class="spot"><div class="muted">Sales</div><div class="big">${money(pr.salesAmount)}</div></div><div class="spot"><div class="muted">Purchase + transport</div><div class="big">${money(sum(purchases,'cost')+sum(purchases,'transport'))}</div></div><div class="spot"><div class="muted">Wastage</div><div class="big">${sum(waste,'qty')} coconuts</div></div><div class="spot"><div class="muted">Closing stock</div><div class="big">${pr.closingQty}</div></div><div class="spot"><div class="muted">Salary expenses</div><div class="big">${money(pr.salary)}</div></div><div class="spot"><div class="muted">Other expenses</div><div class="big">${money(pr.other)}</div></div></div>
+  <p>Opening stock: <b>${opening?opening.qty+' coconuts · '+money(opening.value):'Not entered'}</b></p><p>Closing stock estimated value: <b>${money(pr.closingValue)}</b></p><p>Stock cost consumed (sold + wastage): <b>${money(pr.costConsumed)}</b></p>
+  ${pr.missing.length?`<div class="status warn"><b>Final Profit is not available.</b><br>Complete these items first:<ul>${pr.missing.map(x=>`<li>${safe(x)}</li>`).join('')}</ul></div>`:`<div class="status good"><b>Final Profit: ${money(pr.profit)}</b><br>Based on the recorded monthly stock valuation and expenses.</div>`}
+  <label class="field"><input type="checkbox" id="completeMonth" ${pr.confirmed?'checked':''}> I confirm that all purchases, sales, transport, wastage, salaries and other expenses for this month have been entered and checked.</label><button class="save" id="saveMonthComplete">Save month-end confirmation</button>
+  <div class="notice"><b>Calculation method:</b> Available stock value = opening stock value + purchase cost + transport. Weighted-average cost per coconut is used to value closing stock. Stock cost consumed = available stock value − closing stock value. Profit = sales − stock cost consumed − salary expenses − other expenses. Final Profit remains hidden until opening stock, legacy transport values, reconciliation and month-end confirmation are complete. Wastage is included in stock cost consumed and is not deducted twice.</div></div>
+  <div class="card"><h3>Monthly transaction summaries</h3><p>Purchases: <b>${sum(purchases,'qty')}</b> coconuts · ${money(sum(purchases,'cost'))}</p><p>Sales quantity: <b>${sum(sales,'qty')}</b> · ${money(sum(sales,'amount'))}</p><p>Payments received: <b>${money(sum(payments,'amount'))}</b></p><p>Expenses recorded: <b>${money(sum(expenses,'amount'))}</b></p><p>Uncollected vs sales (simple comparison): <b>${money(sum(sales,'amount')-sum(payments,'amount'))}</b></p>${table(spotRows,['Spot','Coconuts sold','Sales amount'])}</div>
+  <div class="card"><h3>Monthly date-wise detail</h3><h4>Purchases</h4>${table(purchases.map(x=>[safe(x.date),x.qty,money(x.cost),x.transport===undefined?'Missing':money(x.transport),safe(x.supplier||'—')]),['Date','Qty','Purchase cost','Transport','Supplier'])}<h4>Sales</h4>${table(sales.map(x=>[safe(x.date),safe(x.spot),x.qty,money(x.amount)]),['Date','Spot','Qty','Amount'])}<h4>Payments</h4>${table(payments.map(x=>[safe(x.date),safe(x.spot),safe(x.mode),money(x.amount)]),['Date','Account','Mode','Amount'])}<h4>Expenses</h4>${table(expenses.map(x=>[safe(x.date),safe(x.category),safe(x.description||'—'),money(x.amount)]),['Date','Category','Description','Amount'])}<h4>Wastage</h4>${table(waste.map(x=>[safe(x.date),x.qty,safe(x.reason||'—')]),['Date','Qty','Reason'])}</div>`;
+ }
+ if(current==='data')h=`<div class="card"><h3>Data backup</h3><p>Download a full JSON backup containing all records, opening stock entries and settings. Keep it somewhere safe before major edits or deletion.</p><div class="actions"><button class="save" id="backup">Download full backup (JSON)</button><label class="field">Restore from JSON backup<input id="restoreFile" type="file" accept=".json,application/json"></label></div><div class="notice">Restoring replaces the current browser data. Download a backup of the current data first.</div></div>
+ <div class="card"><h3>CSV export</h3><p>Export individual record types to CSV for Excel or monthly review.</p><div class="actions"><button class="save" data-csv="all">Export all records (CSV)</button>${['purchases','sales','payments','expenses','attendance','wastage','staff'].map(k=>`<button data-csv="${k}">Export ${k} CSV</button>`).join('')}</div></div>
+ <div class="card"><h3>Data status</h3><p>Purchases: ${db.purchases.length} · Sales: ${db.sales.length} · Payments: ${db.payments.length} · Expenses: ${db.expenses.length} · Attendance: ${db.attendance.length} · Wastage: ${db.wastage.length}</p><p class="muted">Existing records from previous browser versions are carried forward. Older purchase entries without transport values are flagged in the profit report and must be reviewed.</p></div>`;
+ p.innerHTML=h;
+ const form=(id,fn)=>{const f=document.getElementById(id);if(f)f.onsubmit=e=>{e.preventDefault();try{fn(new FormData(f))}catch(err){alert(err.message||'Could not save.')}}};
+ form('purchase',f=>{const qty=+f.get('qty'),cost=+f.get('cost'),transport=+f.get('transport');if(qty<=0||cost<0||transport<0)return alert('Enter valid quantity and costs.');db.purchases.push({date:f.get('date'),qty,cost,transport,supplier:f.get('supplier')});persist()});
+ form('sale',f=>{const qty=+f.get('qty'),amount=+f.get('amount');if(qty<=0||amount<0)return alert('Enter valid quantity and amount.');if(qty>availableStock())return alert('Not enough stock recorded. Available stock: '+availableStock());db.sales.push({date:f.get('date'),spot:f.get('spot'),qty,amount});persist()});
+ form('payment',f=>{const date=f.get('paymentDate'),spot=f.get('spot'),note=f.get('note')||'',cash=Number(f.get('cashAmount')||0),online=Number(f.get('onlineAmount')||0);if(!date||cash<0||online<0||!Number.isFinite(cash)||!Number.isFinite(online)||cash+online<=0)return alert('Enter a valid date and at least one positive payment amount.');if(cash>0)db.payments.push({date,spot,mode:'Cash',amount:cash,note});if(online>0)db.payments.push({date,spot,mode:'Online (UPI/GPay)',amount:online,note});persist()});
+ form('wastage',f=>{const qty=+f.get('qty');if(qty<=0||qty>availableStock())return alert('Enter a valid wastage quantity within available stock.');db.wastage.push({date:f.get('date'),qty,reason:f.get('reason')});persist()});
+ form('expense',f=>{const amount=+f.get('amount');if(amount<0||!Number.isFinite(amount))return alert('Enter a valid amount.');db.expenses.push({date:f.get('date'),category:f.get('category'),description:f.get('description'),amount});persist()});
+ form('addEmployee',f=>{const name=String(f.get('employeeName')||'').trim(),salary=Number(f.get('employeeSalary'));if(!name||salary<0||!Number.isFinite(salary))return alert('Enter a valid employee name and salary.');db.staff.push({id:id(),name,salary});persist()});
+ form('opening',f=>{const month=f.get('month'),qty=Number(f.get('openingQty')),value=Number(f.get('openingValue'));if(!month||qty<0||value<0||!Number.isFinite(qty)||!Number.isFinite(value))return alert('Enter valid opening stock quantity and value.');db.stockOpenings[month]={qty,value,updatedAt:new Date().toISOString()};persist()});
+ ['purchaseDate','salesDate','paymentsDate','stockDate','expenseDate','attendanceHistoryDate'].forEach(fid=>{const el=document.getElementById(fid);if(el)el.onchange=()=>{selectedDate=el.value||selectedDate;render()}});
+ const ad=document.getElementById('attendanceDate');if(ad)ad.onchange=()=>{selectedDate=ad.value||selectedDate;render()};
+ const saveAtt=document.getElementById('saveAttendance');if(saveAtt)saveAtt.onclick=()=>{const date=document.getElementById('attendanceDate').value;if(!date)return alert('Choose a date.');const records=[...document.querySelectorAll('[data-attendance-employee]')].map(el=>{const emp=db.staff.find(s=>String(s.id)===el.dataset.attendanceEmployee);return {employeeId:emp?.id,employeeName:emp?.name||'Employee',date,status:el.value}});db.attendance=db.attendance.filter(a=>!(a.date===date&&records.some(r=>String(r.employeeId)===String(a.employeeId))));db.attendance.push(...records);persist()};
+ // Reapply previously recorded attendance selections.
+ if(current==='staff'){const date=document.getElementById('attendanceDate')?.value;document.querySelectorAll('[data-attendance-employee]').forEach(el=>{const a=db.attendance.find(x=>x.date===date&&String(x.employeeId)===el.dataset.attendanceEmployee);if(a)el.value=a.status})}
+ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editRecord(b.dataset.edit,Number(b.dataset.index)));
+ document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.delete,Number(b.dataset.index)));
+ document.querySelectorAll('[data-opening-edit]').forEach(b=>b.onclick=()=>{const m=b.dataset.openingEdit,o=db.stockOpenings[m];if(!o)return;const q=prompt('Opening stock quantity for '+m,o.qty);if(q===null)return;const v=prompt('Opening stock total value (₹) for '+m,o.value);if(v===null)return;if(!Number.isFinite(Number(q))||Number(q)<0||!Number.isFinite(Number(v))||Number(v)<0)return alert('Enter valid non-negative values.');db.stockOpenings[m]={qty:Number(q),value:Number(v),updatedAt:new Date().toISOString()};persist()});
+ document.querySelectorAll('[data-opening-delete]').forEach(b=>b.onclick=()=>{const m=b.dataset.openingDelete;if(confirm('Delete opening stock record for '+m+'?')){delete db.stockOpenings[m];if(db.meta.monthlyComplete)delete db.meta.monthlyComplete[m];persist()}});
+ const rm=document.getElementById('reportMonth');if(rm)rm.onchange=()=>render();
+ const cm=document.getElementById('saveMonthComplete');if(cm)cm.onclick=()=>{const month=document.getElementById('reportMonth').value;if(!month)return alert('Choose a month.');db.meta.monthlyComplete=db.meta.monthlyComplete||{};if(document.getElementById('completeMonth').checked)db.meta.monthlyComplete[month]=true;else delete db.meta.monthlyComplete[month];persist()};
+ const backup=document.getElementById('backup');if(backup)backup.onclick=()=>download('coconut-business-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(db,null,2),'application/json');
+ const restore=document.getElementById('restoreFile');if(restore)restore.onchange=async()=>{const file=restore.files[0];if(!file)return;try{const incoming=JSON.parse(await file.text());if(!incoming||typeof incoming!=='object'||!Array.isArray(incoming.purchases)||!Array.isArray(incoming.sales))throw new Error('This does not look like a valid Coconut Business Manager backup.');if(!confirm('Replace all current records with this backup? Download your current backup first.'))return;db={...blank(),...incoming};for(const k of ['purchases','sales','payments','staff','attendance','expenses','wastage','stockAdjustments'])if(!Array.isArray(db[k]))db[k]=[];persist();alert('Backup restored.')}catch(e){alert(e.message||'Could not restore backup.')}};
+ document.querySelectorAll('[data-csv]').forEach(b=>b.onclick=()=>exportCsv(b.dataset.csv));
 }
-if(current==='staff'){
-const attendanceForDate=db.attendance.filter(a=>a.date===selectedDate);const byEmployee=new Map(attendanceForDate.map(a=>[String(a.employeeId),a.status]));
-h=`<div class="card"><h3>Add Employee</h3><form id="addEmployee">${field('Employee name','employeeName','text')}${field('Monthly salary (₹)','employeeSalary','number')}<button class="save" type="submit">＋ Add Employee</button></form></div>
-<div class="card"><h3>Employee List (${db.staff.length})</h3>${db.staff.length?`<div class="scroll"><table><thead><tr><th>Name</th><th>Monthly salary</th><th>Action</th></tr></thead><tbody>${db.staff.map(s=>`<tr><td>${safe(s.name)}</td><td>${money(s.salary)}</td><td><button type="button" data-remove-employee="${safe(s.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No employees added yet. Add your first employee above.</p>'}</div>
-<div class="card"><h3>Mark Daily Attendance</h3><label class="field">Attendance date<input id="attendanceDate" type="date" value="${safe(selectedDate)}" required></label>${db.staff.length?`<p class="muted">Choose Present or Absent for each employee, then save attendance for the selected date.</p>${db.staff.map(s=>`<div class="spot"><b>${safe(s.name)}</b><label class="field">Status<select data-attendance-employee="${safe(s.id)}"><option value="Present" ${byEmployee.get(String(s.id))==='Present'?'selected':''}>Present</option><option value="Absent" ${byEmployee.get(String(s.id))==='Absent'?'selected':''}>Absent</option></select></label></div>`).join('')}<button class="save" id="saveAttendance" type="button">Save Attendance for ${safe(selectedDate)}</button>`:'<p class="muted">Add an employee first to mark attendance.</p>'}</div>
-<div class="card"><h3>Attendance History</h3><label class="field">View attendance for date<input id="historyDate" type="date" value="${safe(selectedDate)}"></label>${table(attendanceForDate.map(a=>{let emp=db.staff.find(s=>String(s.id)===String(a.employeeId));return [safe(emp?.name||a.employeeName||'Employee removed'),safe(a.date),a.status]}),['Employee','Date','Status'])}<p class="muted">Attendance is saved by date in this browser. Choose another date above to review it.</p></div>`;
+function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
+function exportCsv(which){
+ const defs={
+ purchases:['date','qty','cost','transport','supplier'],sales:['date','spot','qty','amount'],payments:['date','spot','mode','note','amount'],expenses:['date','category','description','amount'],attendance:['date','employeeName','employeeId','status'],wastage:['date','qty','reason'],staff:['id','name','salary']
+ };
+ let rows=[];
+ const types=which==='all'?Object.keys(defs):[which];
+ for(const type of types){for(const x of db[type]||[])rows.push([type,...defs[type].map(k=>x[k]??'')])}
+ const headers=['Record type',...([...new Set(types.flatMap(t=>defs[t]||[]))])];
+ const body=rows.map(r=>{const obj={};(defs[r[0]]||[]).forEach((k,i)=>obj[k]=r[i+1]);return [r[0],...headers.slice(1).map(k=>obj[k]??'')]});
+ download('coconut-business-'+which+'.csv','\ufeff'+[headers,...body].map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv;charset=utf-8');
 }
-if(current==='reports'){
-const wages=db.staff.reduce((a,s)=>a+Number(s.salary||0),0);
-const monthDefault=(selectedDate||new Date().toISOString().slice(0,10)).slice(0,7);
-const reportMonth=document.getElementById('reportMonth')?.value||monthDefault;
-const monthPurchases=db.purchases.filter(x=>String(x.date||'').slice(0,7)===reportMonth);
-const monthSales=db.sales.filter(x=>String(x.date||'').slice(0,7)===reportMonth);
-const monthPayments=db.payments.filter(x=>String(x.date||'').slice(0,7)===reportMonth);
-const boughtQty=sum(monthPurchases,'qty'), purchaseCost=sum(monthPurchases,'cost');
-const soldQty=sum(monthSales,'qty'), salesAmount=sum(monthSales,'amount'), receivedAmount=sum(monthPayments,'amount');
-const paySummary=paymentTotals(monthPayments);
-const spotRows=['Spot 1','Spot 2','Spot 3'].map(spot=>{const rows=monthSales.filter(x=>x.spot===spot);return [spot,sum(rows,'qty'),money(sum(rows,'amount'))]});
-const dailyPaymentMap={};monthPayments.forEach(x=>{if(!dailyPaymentMap[x.date])dailyPaymentMap[x.date]=[];dailyPaymentMap[x.date].push(x)});
-const dailyPaymentRows=Object.keys(dailyPaymentMap).sort().map(date=>{const z=paymentTotals(dailyPaymentMap[date]);return [safe(date),money(z.cash),money(z.online),money(z.total),dailyPaymentMap[date].length]});
-h=`<div class="card"><h3>Month-wise business analysis</h3>
-<label class="field">Select month<input type="month" id="reportMonth" value="${safe(reportMonth)}"></label>
-<p class="muted">Choose a month to see only that month's purchases, sales and payments. This is useful for month-end closing.</p>
-<div class="grid">
-<div class="spot"><div class="muted">Coconuts purchased</div><div class="big">${boughtQty}</div></div>
-<div class="spot"><div class="muted">Purchase cost</div><div class="big">${money(purchaseCost)}</div></div>
-<div class="spot"><div class="muted">Coconuts sold</div><div class="big">${soldQty}</div></div>
-<div class="spot"><div class="muted">Sales total</div><div class="big">${money(salesAmount)}</div></div>
-<div class="spot"><div class="muted">Payments received</div><div class="big">${money(receivedAmount)}</div></div>
-<div class="spot"><div class="muted">Sales less purchase cost</div><div class="big">${money(salesAmount-purchaseCost)}</div></div>
-</div>
-<p>Uncollected amount against monthly sales: <b>${money(salesAmount-receivedAmount)}</b></p>
-<p>Estimated stock movement for month (purchased minus sold): <b>${boughtQty-soldQty}</b> coconuts</p>
-<div class="notice"><b>Month-end note:</b> “Sales less purchase cost” is only a rough difference, not final profit. It does not account for opening stock, transport, wastage, salaries, or other expenses. Payment received may include collections for earlier sales, so the uncollected amount is a simple comparison only.</div>
-</div>
-<div class="card"><h3>Monthly payment analysis</h3><div class="grid">
-<div class="spot"><div class="muted">Cash received</div><div class="big">${money(paySummary.cash)}</div></div>
-<div class="spot"><div class="muted">Online received</div><div class="big">${money(paySummary.online)}</div></div>
-</div><p>Combined payments received: <b>${money(paySummary.total)}</b></p>
-<h4>Daily payment breakdown</h4>${table(dailyPaymentRows,['Date','Cash','Online','Total','Transactions'])}</div>
-<div class="card"><h3>Monthly sales by spot</h3>${table(spotRows,['Spot','Coconuts sold','Sales amount'])}</div>
-<div class="card"><h3>Purchases for ${safe(reportMonth)}</h3>${table(monthPurchases.map(x=>[safe(x.date),x.qty,money(x.cost),safe(x.supplier||'—')]),['Date','Quantity','Total cost','Supplier'])}</div>
-<div class="card"><h3>Sales for ${safe(reportMonth)}</h3>${table(monthSales.map(x=>[safe(x.date),safe(x.spot),x.qty,money(x.amount)]),['Date','Spot','Quantity','Sales amount'])}</div>
-<div class="card"><h3>Payments received for ${safe(reportMonth)}</h3>${table(monthPayments.map(x=>[safe(x.date),safe(x.spot),safe(x.mode),safe(x.note||'—'),money(x.amount)]),['Date','Account/spot','Mode','Note','Amount'])}</div>
-<div class="card"><h3>All-time financial overview</h3><p>Total sales: <b>${money(t.sales)}</b></p><p>Total purchase cost: <b>${money(t.cost)}</b></p><p>All-time gross difference: <b>${money(t.sales-t.cost)}</b></p><p>Total monthly employee salaries (current list): <b>${money(wages)}</b></p><div class="notice">Export CSV contains all recorded months. Keep a separate backup before deleting records.</div><button class="save" id="csv">Export CSV</button></div>`;
-}
-p.innerHTML=h;
-const form=(id,fn)=>{let f=document.getElementById(id);if(f)f.onsubmit=e=>{e.preventDefault();try{fn(new FormData(f))}catch(err){alert(err.message||'Could not save.')}}};
-form('purchase',f=>{db.purchases.push({date:f.get('date'),qty:+f.get('qty'),cost:+f.get('cost'),supplier:f.get('supplier')});persist()});
-form('sale',f=>{let qty=+f.get('qty');if(qty>totals().bought-totals().sold)return alert('Not enough stock recorded.');db.sales.push({date:f.get('date'),spot:f.get('spot'),qty,amount:+f.get('amount')});persist()});
-form('payment',f=>{
-const date=String(f.get('date')||f.get('paymentDate')||'');
-const spot=String(f.get('spot')||'');
-const note=String(f.get('note')||'').trim();
-const cashRaw=String(f.get('cashAmount')||'').trim();
-const onlineRaw=String(f.get('onlineAmount')||'').trim();
-const cashAmount=cashRaw===''?0:Number(cashRaw);
-const onlineAmount=onlineRaw===''?0:Number(onlineRaw);
-if(!date)return alert('Choose the payment date.');
-if(!Number.isFinite(cashAmount)||cashAmount<0||!Number.isFinite(onlineAmount)||onlineAmount<0)return alert('Enter valid non-negative payment amounts.');
-if(cashAmount<=0&&onlineAmount<=0)return alert('Enter a Cash amount, an Online amount, or both.');
-if(editingPaymentIndex!==null){
-  if(!db.payments[editingPaymentIndex]){editingPaymentIndex=null;return alert('Payment entry not found. Please try again.')}
-  const existing=db.payments[editingPaymentIndex];
-  const mode=isCash(existing)?'Cash':'Online (UPI/GPay)';
-  const amount=isCash(existing)?cashAmount:onlineAmount;
-  if(amount<=0)return alert('For an edited entry, enter an amount in its original mode field.');
-  db.payments[editingPaymentIndex]={date,spot,mode,amount,note};
-  editingPaymentIndex=null;
-}else{
-  if(cashAmount>0)db.payments.push({date,spot,mode:'Cash',amount:cashAmount,note});
-  if(onlineAmount>0)db.payments.push({date,spot,mode:'Online (UPI/GPay)',amount:onlineAmount,note});
-}
-selectedDate=date;persist();
-});
-form('addEmployee',f=>{let name=String(f.get('employeeName')||'').trim(),salary=Number(f.get('employeeSalary'));if(!name)return alert('Enter employee name.');if(!Number.isFinite(salary)||salary<0)return alert('Enter a valid monthly salary.');db.staff.push({id:Date.now().toString()+'-'+Math.random().toString(36).slice(2,7),name,salary});persist()});
-let paymentDateFilter=document.getElementById('paymentsHistoryDate');if(paymentDateFilter)paymentDateFilter.onchange=()=>{selectedDate=paymentDateFilter.value||selectedDate;render()};
-let cancelPaymentEdit=document.getElementById('cancelPaymentEdit');if(cancelPaymentEdit)cancelPaymentEdit.onclick=()=>{editingPaymentIndex=null;render()};
-document.querySelectorAll('[data-edit-payment]').forEach(btn=>btn.onclick=()=>{editingPaymentIndex=Number(btn.dataset.editPayment);render();document.getElementById('payment')?.scrollIntoView({behavior:'smooth',block:'start'})});
-let ad=document.getElementById('attendanceDate');if(ad)ad.onchange=()=>{selectedDate=ad.value||new Date().toLocaleDateString('en-CA');render()};let hd=document.getElementById('historyDate');if(hd)hd.onchange=()=>{selectedDate=hd.value||new Date().toLocaleDateString('en-CA');render()};
-let sa=document.getElementById('saveAttendance');if(sa)sa.onclick=()=>{const date=document.getElementById('attendanceDate').value;if(!date)return alert('Choose an attendance date.');const records=[...document.querySelectorAll('[data-attendance-employee]')].map(el=>({employeeId:el.dataset.attendanceEmployee,employeeName:db.staff.find(s=>String(s.id)===String(el.dataset.attendanceEmployee))?.name||'',date,status:el.value}));db.attendance=db.attendance.filter(a=>a.date!==date);db.attendance.push(...records);selectedDate=date;persist();alert('Attendance saved for '+date+'.')};
-document.querySelectorAll('[data-remove-employee]').forEach(btn=>btn.onclick=()=>{const s=db.staff.find(x=>String(x.id)===String(btn.dataset.removeEmployee));if(!s)return;if(confirm('Remove '+s.name+' from the employee list? Past attendance records will be retained.')){db.staff=db.staff.filter(x=>String(x.id)!==String(s.id));persist()}});
-// Delete a single transaction or all transactions of one type on a chosen date.
-document.querySelectorAll('[data-delete-entry]').forEach(btn=>btn.onclick=()=>{
-const type=btn.dataset.deleteEntry,idx=Number(btn.dataset.entryIndex),bucket=type==='purchase'?'purchases':type==='sale'?'sales':'payments';
-const item=db[bucket][idx];if(!item)return;
-if(confirm(`Delete this ${type} entry dated ${item.date||'unknown date'}? This cannot be undone.`)){db[bucket].splice(idx,1);if(type==='payment'&&editingPaymentIndex===idx)editingPaymentIndex=null;else if(type==='payment'&&editingPaymentIndex!==null&&editingPaymentIndex>idx)editingPaymentIndex--;persist()}
-});
-[['deletePurchasesDate','purchaseHistoryDate','purchases','purchase'],['deleteSalesDate','salesHistoryDate','sales','sale'],['deletePaymentsDate','paymentsHistoryDate','payments','payment']].forEach(([buttonId,dateId,bucket,label])=>{
-const btn=document.getElementById(buttonId);if(btn)btn.onclick=()=>{const date=document.getElementById(dateId).value;if(!date)return alert('Choose a date first.');const count=db[bucket].filter(x=>x.date===date).length;if(!count)return alert(`No ${label} entries found for ${date}.`);if(confirm(`Delete ALL ${count} ${label} entr${count===1?'y':'ies'} dated ${date}? This cannot be undone.`)){db[bucket]=db[bucket].filter(x=>x.date!==date);if(bucket==='payments')editingPaymentIndex=null;persist()}};
-});
-[['purchaseHistoryDate'],['salesHistoryDate']].forEach(([id])=>{const el=document.getElementById(id);if(el)el.onchange=()=>{selectedDate=el.value||selectedDate;render()}});
-let reportMonthEl=document.getElementById('reportMonth');if(reportMonthEl)reportMonthEl.onchange=()=>render();
-let csv=document.getElementById('csv');if(csv)csv.onclick=()=>{
-let rows=[['Type','Date','Name/Spot','Quantity/Status','Payment mode','Note','Amount'],
-...db.purchases.map(x=>['Purchase',x.date,x.supplier||'',x.qty,'','',x.cost]),
-...db.sales.map(x=>['Sale',x.date,x.spot,x.qty,'','',x.amount]),
-...db.payments.map(x=>['Payment',x.date,x.spot,'',x.mode,x.note||'',x.amount]),
-...db.staff.map(x=>['Employee','',x.name,'Monthly salary','','',x.salary]),
-...db.attendance.map(x=>['Attendance',x.date,x.employeeName,x.status,'','',''])];
-let blob=new Blob([rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='coconut-business.csv';a.click();URL.revokeObjectURL(a.href)};
-}
-document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{current=b.dataset.page;editingPaymentIndex=null;render()});render();
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{current=b.dataset.page;editingPaymentIndex=null;render()});
+render();
 </script></body></html>
