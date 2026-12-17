@@ -61,7 +61,7 @@ td,th{text-align:left;padding:8px 5px;border-bottom:1px solid #e4ece6;vertical-a
 
 <main class="wrap">
   <div class="notice">
-    <b>Data storage:</b> Preserves all records in this browser using local storage (v1/v2/v3/v4 compatible). For multi-device live access and strict RLS database security, connect to Supabase. Download JSON backups regularly.
+    <b>Data storage:</b> Preserves all records in this browser using local storage (v1/v2/v3/v4 compatible). Date format across the app is <b>dd/mm/yyyy</b>. Download JSON backups regularly.
   </div>
 
   <section class="cards" id="topCards"></section>
@@ -73,7 +73,7 @@ td,th{text-align:left;padding:8px 5px;border-bottom:1px solid #e4ece6;vertical-a
 <script>
 'use strict';
 const KEY='coconut-business-preview-v3', OLD='coconut-business-preview-v2', OLDER='coconut-business-preview-v1';
-const blank=()=>({purchases:[],sales:[],payments:[],staff:[],attendance:[],expenses:[],wastage:[],familyDistributions:[],stockOpenings:{},stockAdjustments:[],meta:{version:6,monthlyComplete:{}}});
+const blank=()=>({purchases:[],sales:[],payments:[],staff:[],attendance:[],expenses:[],wastage:[],familyDistributions:[],stockOpenings:{},stockAdjustments:[],meta:{version:8,monthlyComplete:{}}});
 
 let db;
 try{db=JSON.parse(localStorage.getItem(KEY)||'null')||JSON.parse(localStorage.getItem(OLD)||'null')||JSON.parse(localStorage.getItem(OLDER)||'null')||blank()}catch(e){db=blank()}
@@ -81,16 +81,73 @@ try{const legacy=JSON.parse(localStorage.getItem(OLDER)||'null');if(legacy){for(
 const base=blank(); for(const k of Object.keys(base)){if(db[k]===undefined)db[k]=base[k]}
 for(const k of ['purchases','sales','payments','staff','attendance','expenses','wastage','familyDistributions','stockAdjustments'])if(!Array.isArray(db[k]))db[k]=[];
 if(!db.stockOpenings||typeof db.stockOpenings!=='object')db.stockOpenings={};
-db.meta=db.meta||{version:6,monthlyComplete:{}};
+db.meta=db.meta||{version:8,monthlyComplete:{}};
 
 const id=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+
+// Date helpers: canonical ISO (YYYY-MM-DD) for sorting/month keys; dd/mm/yyyy for display & input
+function toIsoDate(val){
+  const s=String(val||'').trim();
+  if(!s) return '';
+  const dmy=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if(dmy){
+    const [,dd,mm,yyyy]=dmy;
+    return `${yyyy}-${mm}-${dd}`;
+  }
+  const ymd=s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(ymd) return `${ymd[1]}-${ymd[2]}-${ymd[3]}`;
+  return s;
+}
+function fmtDate(val){
+  const iso=toIsoDate(val);
+  const m=iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return String(val||'');
+}
+function parseDmyInput(val){
+  const s=String(val||'').trim();
+  const dmy=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if(dmy){
+    const dd=Number(dmy[1]), mm=Number(dmy[2]), yyyy=Number(dmy[3]);
+    const check=new Date(Date.UTC(yyyy,mm-1,dd));
+    if(check.getUTCFullYear()===yyyy && check.getUTCMonth()===mm-1 && check.getUTCDate()===dd){
+      return `${yyyy}-${dmy[2]}-${dmy[1]}`;
+    }
+    return null;
+  }
+  const ymd=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(ymd) return `${ymd[1]}-${ymd[2]}-${ymd[3]}`;
+  return null;
+}
+function fmtMonth(ym){
+  const s=String(ym||'').trim();
+  const m=s.match(/^(\d{4})-(\d{2})$/);
+  return m?`${m[2]}/${m[1]}`:s;
+}
+function parseMonthInput(val){
+  const s=String(val||'').trim();
+  const my=s.match(/^(\d{2})\/(\d{4})$/);
+  if(my){
+    const mm=Number(my[1]), yyyy=Number(my[2]);
+    if(mm>=1 && mm<=12 && yyyy>=1900 && yyyy<=2999) return `${yyyy}-${my[1]}`;
+    return null;
+  }
+  const ym=s.match(/^(\d{4})-(\d{2})$/);
+  if(ym) return `${ym[1]}-${ym[2]}`;
+  return null;
+}
+
+function makeBatchName(num, dateVal){
+  const d=fmtDate(dateVal)||'unknown-date';
+  return `Batch ${num} - ${d}`;
+}
 
 function normalizeBatchNames(){
   const oldToNew=new Map();
   db.purchases.forEach((p,i)=>{
     const num=i+1;
-    const dt=p.date||'unknown-date';
-    const newName=`Batch ${num} - ${dt}`;
+    if(p.date)p.date=toIsoDate(p.date);
+    const newName=makeBatchName(num, p.date);
     const prevName=p.batchId;
     if(!p.id)p.id='p-'+num+'-'+id();
     if(prevName && prevName!==newName){
@@ -103,9 +160,20 @@ function normalizeBatchNames(){
   });
   for(const bucket of ['sales','wastage','familyDistributions']){
     for(const rec of db[bucket]){
-      if(rec.batchId && oldToNew.has(rec.batchId)){
-        rec.batchId=oldToNew.get(rec.batchId);
+      if(rec.date)rec.date=toIsoDate(rec.date);
+      if(rec.batchId){
+        if(oldToNew.has(rec.batchId)){
+          rec.batchId=oldToNew.get(rec.batchId);
+        } else {
+          const legacyMatch=String(rec.batchId).match(/^(Batch \d+)\s*-\s*(\d{4}-\d{2}-\d{2})$/);
+          if(legacyMatch) rec.batchId=`${legacyMatch[1]} - ${fmtDate(legacyMatch[2])}`;
+        }
       }
+    }
+  }
+  for(const bucket of ['payments','attendance','expenses']){
+    for(const rec of db[bucket]){
+      if(rec.date)rec.date=toIsoDate(rec.date);
     }
   }
 }
@@ -122,14 +190,18 @@ const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const isCash=x=>String(x.mode||'').trim().toLowerCase()==='cash';
 const isPartner=()=>role==='partner';
 
-function persist(){normalizeBatchNames();db.meta.version=6;localStorage.setItem(KEY,JSON.stringify(db));render()}
+function persist(){normalizeBatchNames();db.meta.version=8;localStorage.setItem(KEY,JSON.stringify(db));render()}
 function field(label,idName,type='number',value='',required=true){
+  if(type==='date'){
+    const disp=fmtDate(value);
+    return `<label class="field">${label}<input id="${idName}" name="${idName}" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" value="${safe(disp)}" ${required?'required':''}></label>`;
+  }
   return `<label class="field">${label}<input id="${idName}" name="${idName}" type="${type}" value="${safe(value)}" ${type==='number'?'min="0" step="any"':''} ${required?'required':''}></label>`;
 }
 function table(rows,heads){
   return rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x??'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="muted">No entries yet.</p>';
 }
-function dateFilter(fid){return `<label class="field">Filter by date<input type="date" id="${fid}" value="${safe(selectedDate)}"></label>`}
+function dateFilter(fid){return `<label class="field">Filter by date (dd/mm/yyyy)<input type="text" inputmode="numeric" placeholder="dd/mm/yyyy" id="${fid}" value="${safe(fmtDate(selectedDate))}"></label>`}
 function actionButtons(type,index){
   if(!isPartner()) return '<span class="muted">Partner only</span>';
   return `<button type="button" class="editbtn smallbtn" data-edit="${type}" data-index="${index}">Edit</button><button type="button" class="danger smallbtn" data-delete="${type}" data-index="${index}">Delete</button>`;
@@ -162,7 +234,7 @@ function availableStock(){
     + sum(db.stockAdjustments.filter(x=>x.direction==='in'),'qty')
     - sum(db.stockAdjustments.filter(x=>x.direction==='out'),'qty');
 }
-function monthRecords(bucket,month){return db[bucket].filter(x=>String(x.date||'').slice(0,7)===month)}
+function monthRecords(bucket,month){return db[bucket].filter(x=>toIsoDate(x.date).slice(0,7)===month)}
 function openingFor(month){return db.stockOpenings[month]||null}
 
 function paymentTotals(a){
@@ -186,22 +258,26 @@ function expenseCashOnline(expList){
 }
 
 function batchRows(spot, throughDate='9999-99-99'){
+  const tIso=toIsoDate(throughDate)||'9999-99-99';
   const key=spot==='Spot 1'?'spot1':spot==='Spot 2'?'spot2':spot==='Spot 3'?'spot3':null;
-  const rows=db.purchases.filter(p=>(p.date||'')<=throughDate).map((p,i)=>({
-    batchId:p.batchId||(`Batch ${i+1} - ${p.date||''}`),
-    date:p.date||'',
-    supplier:p.supplier||'',
-    allocatedQty:key?Number(p[key]||0):Math.max(0,Number(p.qty||0)-Number(p.spot1||0)-Number(p.spot2||0)-Number(p.spot3||0)),
-    qty:key?Number(p[key]||0):Math.max(0,Number(p.qty||0)-Number(p.spot1||0)-Number(p.spot2||0)-Number(p.spot3||0)),
-    unitCost:(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)),
-    purchaseQty:Number(p.qty||0),cost:Number(p.cost||0),transport:Number(p.transport||0)
-  })).filter(x=>x.allocatedQty>0);
+  const rows=db.purchases.filter(p=>(toIsoDate(p.date)||'')<=tIso).map((p,i)=>{
+    const dIso=toIsoDate(p.date);
+    return {
+      batchId:p.batchId||makeBatchName(i+1, dIso),
+      date:dIso,
+      supplier:p.supplier||'',
+      allocatedQty:key?Number(p[key]||0):Math.max(0,Number(p.qty||0)-Number(p.spot1||0)-Number(p.spot2||0)-Number(p.spot3||0)),
+      qty:key?Number(p[key]||0):Math.max(0,Number(p.qty||0)-Number(p.spot1||0)-Number(p.spot2||0)-Number(p.spot3||0)),
+      unitCost:(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)),
+      purchaseQty:Number(p.qty||0),cost:Number(p.cost||0),transport:Number(p.transport||0)
+    };
+  }).filter(x=>x.allocatedQty>0);
 
   const outs=[];
-  for(const x of db.sales.filter(x=>(x.date||'')<=throughDate&&(!spot||x.spot===spot)))outs.push({...x,_kind:'sale'});
-  for(const x of db.wastage.filter(x=>(x.date||'')<=throughDate&&(!spot||!x.spot||x.spot===spot)))outs.push({...x,_kind:'waste'});
-  for(const x of db.familyDistributions.filter(x=>(x.date||'')<=throughDate&&(!spot||x.spot===spot)))outs.push({...x,_kind:'family'});
-  outs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  for(const x of db.sales.filter(x=>(toIsoDate(x.date)||'')<=tIso&&(!spot||x.spot===spot)))outs.push({...x,_kind:'sale'});
+  for(const x of db.wastage.filter(x=>(toIsoDate(x.date)||'')<=tIso&&(!spot||!x.spot||x.spot===spot)))outs.push({...x,_kind:'waste'});
+  for(const x of db.familyDistributions.filter(x=>(toIsoDate(x.date)||'')<=tIso&&(!spot||x.spot===spot)))outs.push({...x,_kind:'family'});
+  outs.sort((a,b)=>(toIsoDate(a.date)||'').localeCompare(toIsoDate(b.date)||''));
 
   for(const out of outs){
     let remaining=Number(out.qty||0); if(!remaining)continue;
@@ -219,11 +295,19 @@ function batchRows(spot, throughDate='9999-99-99'){
   }
   return rows;
 }
-function availableBatches(spot,date=selectedDate){return batchRows(spot,date).filter(b=>b.qty>0)}
+
+// Strict sequential batch availability for Sales:
+// Only the earliest remaining batch (b.qty > 0) is shown until its remaining coconuts reach 0.
+function availableBatches(spot,date=selectedDate){
+  const remainingOnly=batchRows(spot,date).filter(b=>b.qty>0);
+  if(!remainingOnly.length) return [];
+  return [remainingOnly[0]];
+}
 function batchCost(batchId){const p=db.purchases.find(x=>x.batchId===batchId);return p?(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)):0;}
 
 function dailyBatchSummary(date){
-  const sales=db.sales.filter(x=>x.date===date);let revenue=0,cost=0,qty=0,normal=0,discount=0;
+  const dIso=toIsoDate(date);
+  const sales=db.sales.filter(x=>toIsoDate(x.date)===dIso);let revenue=0,cost=0,qty=0,normal=0,discount=0;
   for(const x of sales){
     const q=Number(x.qty||0),rate=Number(x.unitRate||((q>0)?Number(x.amount||0)/q:0));
     revenue+=Number(x.amount||q*rate);qty+=q;
@@ -231,18 +315,19 @@ function dailyBatchSummary(date){
     cost+=q*c;
     if(x.saleType==='discounted')discount+=q;else normal+=q;
   }
-  const family=db.familyDistributions.filter(x=>x.date===date),waste=db.wastage.filter(x=>x.date===date);
+  const family=db.familyDistributions.filter(x=>toIsoDate(x.date)===dIso),waste=db.wastage.filter(x=>toIsoDate(x.date)===dIso);
   const familyCost=family.reduce((a,x)=>a+Number(x.qty||0)*(x.batchId?batchCost(x.batchId):0),0);
   const wasteCost=waste.reduce((a,x)=>a+Number(x.qty||0)*(x.batchId?batchCost(x.batchId):0),0);
   return {sales,revenue,cost,qty,normal,discount,familyQty:sum(family,'qty'),familyCost,wasteQty:sum(waste,'qty'),wasteCost,grossProfit:revenue-cost};
 }
 
 function dailySalesByBatchHtml(date){
-  const sales=db.sales.filter(x=>x.date===date);
+  const dIso=toIsoDate(date);
+  const sales=db.sales.filter(x=>toIsoDate(x.date)===dIso);
   const totalQty=sum(sales,'qty');
   const totalRev=sum(sales,'amount');
   if(!sales.length){
-    return `<div class="card"><h3>Day-wise Sales Breakdown by Batch (${safe(date)})</h3><p class="muted">No sales recorded for this date yet.</p></div>`;
+    return `<div class="card"><h3>Day-wise Sales Breakdown by Batch (${safe(fmtDate(dIso))})</h3><p class="muted">No sales recorded for this date yet.</p></div>`;
   }
   const map=new Map();
   for(const s of sales){
@@ -270,26 +355,28 @@ function dailySalesByBatchHtml(date){
     ];
   });
   return `<div class="card">
-    <h3>Day-wise Sales Breakdown by Batch (${safe(date)})</h3>
+    <h3>Day-wise Sales Breakdown by Batch (${safe(fmtDate(dIso))})</h3>
     <p>Total Sold Today: <b>${totalQty} coconuts</b> · Total Sales Revenue: <b>${money(totalRev)}</b></p>
     ${table(rows,['Batch','Spot(s)','Qty Sold','Selling Rate (₹/pc)','Sales Amount (₹)','Purchase Cost (₹/pc)','Gross Profit (₹)'])}
   </div>`;
 }
 
 function batchLedgerHtml(refDate){
+  const refIso=toIsoDate(refDate);
   if(!db.purchases.length){
     return `<div class="card"><h3>Batch-wise Purchase & Sales Ledger</h3><p class="muted">No purchases recorded yet.</p></div>`;
   }
   const cards=db.purchases.map((p,i)=>{
-    const bId=p.batchId||`Batch ${i+1} - ${p.date||''}`;
+    const pIso=toIsoDate(p.date);
+    const bId=p.batchId||makeBatchName(i+1, pIso);
     const pQty=Number(p.qty||0);
     const pCost=Number(p.cost||0);
     const pTrans=Number(p.transport||0);
     const unitCost=pQty>0?(pCost+pTrans)/pQty:0;
 
     const allSales=db.sales.filter(x=>x.batchId===bId);
-    const todaySales=allSales.filter(x=>x.date===refDate);
-    const otherSales=allSales.filter(x=>x.date!==refDate);
+    const todaySales=allSales.filter(x=>toIsoDate(x.date)===refIso);
+    const otherSales=allSales.filter(x=>toIsoDate(x.date)!==refIso);
     const allWaste=db.wastage.filter(x=>x.batchId===bId);
     const allFamily=db.familyDistributions.filter(x=>x.batchId===bId);
 
@@ -308,10 +395,11 @@ function batchLedgerHtml(refDate){
       return `${sp}: <b>${r?r.qty:0}</b>`;
     }).join(' · ');
 
-    const salesHistoryRows=allSales.sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(s=>{
-      const rate=Number(s.unitRate??(Number(s.qty)>0?Number(s.amount||0)/Number(s.qty):0));
+    const salesHistoryRows=allSales.sort((a,b)=>(toIsoDate(a.date)||'').localeCompare(toIsoDate(b.date)||'')).map(s=>{
+      const sIso=toIsoDate(s.date);
+      const rate=Number(s.unitRate??(Number(s.qty)?Number(s.amount||0)/Number(s.qty):0));
       return [
-        safe(s.date)+(s.date===refDate?' <span class="muted">(selected day)</span>':''),
+        safe(fmtDate(sIso))+(sIso===refIso?' <span class="muted">(selected day)</span>':''),
         safe(s.spot||'—'),
         `<b>${s.qty}</b>`,
         money(rate),
@@ -321,10 +409,10 @@ function batchLedgerHtml(refDate){
     });
 
     return `<div class="card">
-      <h3>${safe(bId)}${statusBadge} ${p.supplier?`— <span class="muted">${safe(p.supplier)}</span>`:''}</h3>
+      <h3>${safe(bId)}${statusBadge} · Purchased ${safe(fmtDate(pIso))} ${p.supplier?`— <span class="muted">${safe(p.supplier)}</span>`:''}</h3>
       <div class="grid4">
         <div class="spot"><div class="muted">Purchased Qty</div><div class="big">${pQty}</div><small class="muted">Landed cost: ${money(unitCost)}/pc</small></div>
-        <div class="spot"><div class="muted">Sold on ${safe(refDate)}</div><div class="big">${soldTodayQty}</div><small>${soldTodayQty>0?`Revenue: <b>${money(soldTodayAmt)}</b>`:'No sale on this day'}</small></div>
+        <div class="spot"><div class="muted">Sold on ${safe(fmtDate(refIso))}</div><div class="big">${soldTodayQty}</div><small>${soldTodayQty>0?`Revenue: <b>${money(soldTodayAmt)}</b>`:'No sale on this day'}</small></div>
         <div class="spot"><div class="muted">Total Sold (All Days)</div><div class="big">${soldTotalQty}</div><small>Revenue: <b>${money(soldTotalAmt)}</b></small></div>
         <div class="spot"><div class="muted">Remaining for Tomorrow</div><div class="big">${remainingQty}</div><small>Value at cost: <b>${money(remainingVal)}</b></small></div>
       </div>
@@ -335,7 +423,7 @@ function batchLedgerHtml(refDate){
 
   return `<div class="card">
     <h3>Batch-wise Purchase & Sales Ledger</h3>
-    <p class="muted">Shows each purchase batch separately—including batches with 0 remaining stock that are hidden from the active Sales picker—along with daily sales, totals, and remaining stock.</p>
+    <p class="muted">Shows each purchase batch (<b>Batch N - dd/mm/yyyy</b>)—including batches with 0 remaining stock that are hidden from the active Sales picker—along with daily sales, totals, and remaining stock.</p>
     ${dateFilter('batchLedgerDate')}
   </div>${cards}`;
 }
@@ -364,12 +452,12 @@ function profitFor(month){
 }
 
 const specs={
-  purchase:{bucket:'purchases',fields:[['date','Date','date'],['qty','Total Quantity','number'],['cost','Purchase cost (₹)','number'],['transport','Transport cost (₹)','number'],['spot1','Spot 1 Qty','number'],['spot2','Spot 2 Qty','number'],['spot3','Spot 3 Qty','number'],['cashPaid','Cash Payment (₹)','number'],['onlinePaid','Online Payment (₹)','number'],['supplier','Supplier','text']],label:'purchase'},
-  sale:{bucket:'sales',fields:[['date','Date','date'],['spot','Spot','select'],['batchId','Batch','text'],['qty','Quantity','number'],['unitRate','Rate per coconut (₹)','number'],['amount','Sales amount (₹)','number']],label:'sale'},
-  payment:{bucket:'payments',fields:[['date','Date','date'],['spot','Account / spot','select'],['mode','Mode','select'],['amount','Amount (₹)','number'],['note','Note','text']],label:'payment'},
-  expense:{bucket:'expenses',fields:[['date','Date','date'],['category','Category','select'],['description','Description','text'],['cashAmount','Cash Amount (₹)','number'],['onlineAmount','Online Amount (₹)','number']],label:'expense'},
-  wastage:{bucket:'wastage',fields:[['date','Date','date'],['spot','Spot / Central','select'],['batchId','Batch','text'],['qty','Wasted coconuts','number'],['reason','Reason','text']],label:'wastage'},
-  attendance:{bucket:'attendance',fields:[['date','Date','date'],['employeeName','Employee','text'],['status','Status','select']],label:'attendance'},
+  purchase:{bucket:'purchases',fields:[['date','Date (dd/mm/yyyy)','date'],['qty','Total Quantity','number'],['cost','Purchase cost (₹)','number'],['transport','Transport cost (₹)','number'],['spot1','Spot 1 Qty','number'],['spot2','Spot 2 Qty','number'],['spot3','Spot 3 Qty','number'],['cashPaid','Cash Payment (₹)','number'],['onlinePaid','Online Payment (₹)','number'],['supplier','Supplier','text']],label:'purchase'},
+  sale:{bucket:'sales',fields:[['date','Date (dd/mm/yyyy)','date'],['spot','Spot','select'],['batchId','Batch','text'],['qty','Quantity','number'],['unitRate','Rate per coconut (₹)','number'],['amount','Sales amount (₹)','number']],label:'sale'},
+  payment:{bucket:'payments',fields:[['date','Date (dd/mm/yyyy)','date'],['spot','Account / spot','select'],['mode','Mode','select'],['amount','Amount (₹)','number'],['note','Note','text']],label:'payment'},
+  expense:{bucket:'expenses',fields:[['date','Date (dd/mm/yyyy)','date'],['category','Category','select'],['description','Description','text'],['cashAmount','Cash Amount (₹)','number'],['onlineAmount','Online Amount (₹)','number']],label:'expense'},
+  wastage:{bucket:'wastage',fields:[['date','Date (dd/mm/yyyy)','date'],['spot','Spot / Central','select'],['batchId','Batch','text'],['qty','Wasted coconuts','number'],['reason','Reason','text']],label:'wastage'},
+  attendance:{bucket:'attendance',fields:[['date','Date (dd/mm/yyyy)','date'],['employeeName','Employee','text'],['status','Status','select']],label:'attendance'},
   staff:{bucket:'staff',fields:[['name','Employee name','text'],['salary','Monthly salary (₹)','number'],['spot','Assigned Spot','select']],label:'employee'}
 };
 
@@ -377,13 +465,19 @@ function editRecord(type,index){
   const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
   const vals={...row};
   for(const [key,label,kind] of spec.fields){
-    let v=vals[key]??'';
+    let v=kind==='date'?fmtDate(vals[key]??''):(vals[key]??'');
     if(key==='spot'){v=prompt(label+' (Spot 1, Spot 2, Spot 3, Central / Common account)',v);if(v===null)return}
     else if(key==='mode'){v=prompt('Mode (Cash or Online (UPI/GPay))',v);if(v===null)return}
     else if(key==='category'){v=prompt('Category (Petrol, Other Expenses, Salary, Transport, Rent, Maintenance, Utilities, Other)',v);if(v===null)return}
     else if(key==='status'){v=prompt('Status (Present, Absent, Half Day, Leave)',v);if(v===null)return}
     else {v=prompt(label,v);if(v===null)return}
-    if(kind==='number'){v=Number(v);if(!Number.isFinite(v)||v<0)return alert('Enter a valid non-negative number.')}
+    if(kind==='date'){
+      const iso=parseDmyInput(v);
+      if(!iso)return alert('Enter a valid date in dd/mm/yyyy format.');
+      v=iso;
+    } else if(kind==='number'){
+      v=Number(v);if(!Number.isFinite(v)||v<0)return alert('Enter a valid non-negative number.');
+    }
     vals[key]=v;
   }
   if(type==='purchase' && (Number(vals.spot1||0)+Number(vals.spot2||0)+Number(vals.spot3||0))>Number(vals.qty||0)){
@@ -399,9 +493,20 @@ function deleteRecord(type,index){
   if(confirm(`Delete this ${spec.label} record? This cannot be undone unless you have a backup.`)){db[spec.bucket].splice(index,1);persist()}
 }
 function history(type,dateId,cols,heads){
-  const spec=specs[type],date=document.getElementById(dateId)?.value||selectedDate;
-  const rows=db[spec.bucket].map((x,i)=>({x,i})).filter(o=>!date||o.x.date===date);
-  return rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr>${cols(o.x).map(v=>`<td>${v??'—'}</td>`).join('')}<td>${actionButtons(type,o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No records for this date.</p>';
+  const spec=specs[type];
+  const rawVal=dateId?document.getElementById(dateId)?.value:undefined;
+  const date=dateId?(rawVal!==undefined?(parseDmyInput(rawVal)||selectedDate):selectedDate):null;
+  const rows=db[spec.bucket].map((x,i)=>({x,i})).filter(o=>!date||toIsoDate(o.x.date)===date);
+  return rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr>${cols(o.x).map(v=>`<td>${v??'—'}</td>`).join('')}<td>${actionButtons(type,o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No entries yet.</p>';
+}
+
+// Shows ALL date-wise records (no date filter), sorted chronologically by date with Delete/Edit actions
+function allDateWiseHistory(type,cols,heads){
+  const spec=specs[type];
+  const rows=db[spec.bucket]
+    .map((x,i)=>({x,i}))
+    .sort((a,b)=>(toIsoDate(a.x.date)||'').localeCompare(toIsoDate(b.x.date)||''));
+  return rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr>${cols(o.x).map(v=>`<td>${v??'—'}</td>`).join('')}<td>${actionButtons(type,o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No entries yet.</p>';
 }
 
 function batchStockOverviewHtml(){
@@ -410,12 +515,15 @@ function batchStockOverviewHtml(){
     const spArg = loc==='Central'?null:loc;
     const rows = batchRows(spArg);
     const remainingTotal = rows.reduce((a,b)=>a+b.qty,0);
+    const activeBatch = rows.find(b=>b.qty>0);
     return `<div class="spot">
       <b>${loc} — Remaining Total: ${remainingTotal} coconuts</b>
+      <div class="muted" style="margin-top:2px">Active for Sale: <b>${activeBatch?safe(activeBatch.batchId)+' ('+activeBatch.qty+' left)':'None'}</b></div>
       ${rows.length ? `<div class="scroll" style="margin-top:6px"><table><thead><tr><th>Batch</th><th>Sold / Used</th><th>Remaining Left</th>${isPartner()?'<th>Cost/Coconut</th>':''}</tr></thead><tbody>${
         rows.map(b=>{
           const used = Math.max(0, b.allocatedQty - b.qty);
-          return `<tr><td>${safe(b.batchId)}</td><td>${used}</td><td><b>${b.qty}</b>${b.qty===0?' <span class="muted">(Closed)</span>':''}</td>${isPartner()?`<td>${money(b.unitCost)}</td>`:''}</tr>`;
+          const isCurrentActive = activeBatch && activeBatch.batchId===b.batchId;
+          return `<tr><td>${safe(b.batchId)}${isCurrentActive?' <b>(Active)</b>':''}</td><td>${used}</td><td><b>${b.qty}</b>${b.qty===0?' <span class="muted">(Closed)</span>':' <span class="muted">(Waiting)</span>'}</td>${isPartner()?`<td>${money(b.unitCost)}</td>`:''}</tr>`;
         }).join('')
       }</tbody></table></div>` : '<div class="muted" style="margin-top:4px">No batch stock allocated.</div>'}
     </div>`;
@@ -424,9 +532,10 @@ function batchStockOverviewHtml(){
 
 function multiBatchRowsHtml(spot, dt){
   const list=availableBatches(spot, dt);
-  if(!list.length) return '<p class="muted">No open batches with remaining coconuts for this spot and date.</p>';
+  if(!list.length) return '<p class="muted">No remaining batch stock for this spot on or before this date.</p>';
   return list.map((b,idx)=>`<div class="spot" data-multi-batch="${idx}">
-    <b>${safe(b.batchId)}</b> · <span class="muted">${b.qty} left${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</span>
+    <b>${safe(b.batchId)}</b> · <span class="muted">Active batch · ${b.qty} coconuts remaining${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</span>
+    <p class="muted" style="margin:4px 0 0">Clear all <b>${b.qty}</b> coconuts from this batch before the next batch unlocks for ${safe(spot)}.</p>
     <input type="hidden" name="batch_${idx}" value="${safe(b.batchId)}">
     <div class="grid">
       <label class="field">Sold Quantity (from this batch)<input name="qty_${idx}" class="multi-sale-qty" data-idx="${idx}" type="number" min="0" max="${b.qty}" step="any" value="0"></label>
@@ -440,7 +549,7 @@ function multiBatchRowsHtml(spot, dt){
 function render(){
   const todayStr = new Date().toLocaleDateString('en-CA');
   const thisMonth = selectedDate.slice(0,7);
-  const dailySales = db.sales.filter(x=>x.date===todayStr);
+  const dailySales = db.sales.filter(x=>toIsoDate(x.date)===todayStr);
   const monthlySales = monthRecords('sales', thisMonth);
   const totalPurchaseQty = sum(db.purchases,'qty');
   const totalPurchaseCost = sum(db.purchases,'cost');
@@ -450,15 +559,15 @@ function render(){
   const topCardsEl = document.getElementById('topCards');
   if(isPartner()){
     topCardsEl.innerHTML = `
-      <div class="card"><div class="muted">Daily Sales (${todayStr})</div><div class="big">${money(sum(dailySales,'amount'))}</div></div>
-      <div class="card"><div class="muted">Monthly Sales (${thisMonth})</div><div class="big">${money(sum(monthlySales,'amount'))}</div></div>
+      <div class="card"><div class="muted">Daily Sales (${fmtDate(todayStr)})</div><div class="big">${money(sum(dailySales,'amount'))}</div></div>
+      <div class="card"><div class="muted">Monthly Sales (${fmtMonth(thisMonth)})</div><div class="big">${money(sum(monthlySales,'amount'))}</div></div>
       <div class="card"><div class="muted">Stock Remaining</div><div class="big">${totalStock}</div></div>
       <div class="card"><div class="muted">Total Expenses</div><div class="big">${money(totalExp)}</div></div>
     `;
   } else {
     topCardsEl.innerHTML = `
-      <div class="card"><div class="muted">Daily Sales Qty</div><div class="big">${sum(dailySales,'qty')}</div></div>
-      <div class="card"><div class="muted">Monthly Sales Qty</div><div class="big">${sum(monthlySales,'qty')}</div></div>
+      <div class="card"><div class="muted">Daily Sales Qty (${fmtDate(todayStr)})</div><div class="big">${sum(dailySales,'qty')}</div></div>
+      <div class="card"><div class="muted">Monthly Sales Qty (${fmtMonth(thisMonth)})</div><div class="big">${sum(monthlySales,'qty')}</div></div>
       <div class="card"><div class="muted">Total Stock Remaining</div><div class="big">${totalStock}</div></div>
       <div class="card"><div class="muted">Central Stock</div><div class="big">${getCentralStock()}</div></div>
     `;
@@ -505,7 +614,7 @@ function render(){
       </div>`;
     }
     const ds=dailyBatchSummary(selectedDate);
-    h+=`<div class="card"><h3>Daily Batch & Coconut Usage Summary (${safe(selectedDate)})</h3>
+    h+=`<div class="card"><h3>Daily Batch & Coconut Usage Summary (${safe(fmtDate(selectedDate))})</h3>
       <div class="grid4"><div class="spot"><div class="muted">Sales revenue</div><div class="big">${money(ds.revenue)}</div></div><div class="spot"><div class="muted">Batch cost of sold stock</div><div class="big">${money(ds.cost)}</div></div><div class="spot"><div class="muted">Gross profit (batch-linked)</div><div class="big">${money(ds.grossProfit)}</div></div><div class="spot"><div class="muted">Family given</div><div class="big">${ds.familyQty}</div></div></div>
       <p>Sold: <b>${ds.qty}</b> · Discounted sale quantity: <b>${ds.discount}</b> · Wastage: <b>${ds.wasteQty}</b> · Family distribution cost: <b>${money(ds.familyCost)}</b></p>
       <p class="muted">Legacy sales without batch IDs are excluded from batch-linked cost/profit until reconciled.</p>
@@ -514,12 +623,12 @@ function render(){
 
   if(current==='purchase'){
     const mPurch = monthRecords('purchases', thisMonth);
-    const nextBatchLabel = `Batch ${db.purchases.length+1} - ${selectedDate}`;
+    const nextBatchLabel = makeBatchName(db.purchases.length+1, selectedDate);
     h=`<div class="card"><h3>Record Purchase – नारळ खरेदी (Single Daily Entry)</h3>
       <p class="muted">New batch will be named: <b id="previewBatchName">${safe(nextBatchLabel)}</b></p>
       <form id="purchase">
         <div class="grid">
-          ${field('Date','date','date',selectedDate)}
+          ${field('Date (dd/mm/yyyy)','date','date',selectedDate)}
           ${field('Total Quantity (Coconuts)','qty')}
           ${field('Total Purchase Cost (₹)','cost')}
           ${field('Transport Cost (₹)','transport','number','0')}
@@ -543,14 +652,15 @@ function render(){
       </form>
     </div>
     ${dailySalesByBatchHtml(selectedDate)}
-    <div class="card"><h3>Monthly Purchase Summary (${thisMonth})</h3>
+    <div class="card"><h3>Monthly Purchase Summary (${fmtMonth(thisMonth)})</h3>
       <p>Monthly Purchase Qty: <b>${sum(mPurch,'qty')} coconuts</b> · Monthly Purchase Cost: <b>${money(sum(mPurch,'cost'))}</b></p>
     </div>
-    <div class="card"><h3>Date-wise Purchase History</h3>${dateFilter('purchaseDate')}
-      ${history('purchase','purchaseDate',x=>{
+    <div class="card"><h3>All Date-wise Purchase Entries</h3>
+      <p class="muted">All purchase entries across all dates are shown below in date order.</p>
+      ${allDateWiseHistory('purchase',x=>{
         const d=getPurchaseDist(x);
         const payCash=Number(x.cashPaid||0), payOnline=Number(x.onlinePaid||0);
-        return [safe(x.date),safe(x.batchId||'—'),x.qty,money(x.cost),money((Number(x.cost||0)+Number(x.transport||0))/Math.max(1,Number(x.qty||0))),x.transport===undefined?'<b>Missing</b>':money(x.transport),`S1:${d.s1} S2:${d.s2} S3:${d.s3} C:${d.central}`,`Cash:${money(payCash)}<br>Online:${money(payOnline)}<br><b>Total:${money(payCash+payOnline)}</b>`,safe(x.supplier||'—')];
+        return [safe(fmtDate(x.date)),safe(x.batchId||'—'),x.qty,money(x.cost),money((Number(x.cost||0)+Number(x.transport||0))/Math.max(1,Number(x.qty||0))),x.transport===undefined?'<b>Missing</b>':money(x.transport),`S1:${d.s1} S2:${d.s2} S3:${d.s3} C:${d.central}`,`Cash:${money(payCash)}<br>Online:${money(payOnline)}<br><b>Total:${money(payCash+payOnline)}</b>`,safe(x.supplier||'—')];
       },['Date','Batch','Qty','Purchase Cost','Landed Cost/Coconut','Transport','Distribution','Payment','Supplier'])}
     </div>`;
   }
@@ -561,52 +671,54 @@ function render(){
 
   if(current==='sales'){
     const mSales = monthRecords('sales', thisMonth);
-    h=`<div class="card"><h3>Record Spot-wise Sales (Open Batches Only)</h3>
-      <p class="muted">Choose <b>Spot</b> and <b>Sales Date</b>. Batches whose remaining coconuts reach <b>0</b> automatically close from this sales picker while keeping full history in <b>Batch Ledger</b>.</p>
+    h=`<div class="card"><h3>Record Spot-wise Sales (Sequential Batch Order)</h3>
+      <p class="muted">Choose <b>Spot</b> and <b>Sales Date (dd/mm/yyyy)</b>. Only the earliest batch with remaining coconuts is shown first—complete its remaining coconuts before the next batch unlocks.</p>
       <form id="sale">
         <div class="grid">
           <label class="field">Spot<select name="spot" id="saleSpot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>
-          ${field('Sales Date','date','date',selectedDate)}
+          ${field('Sales Date (dd/mm/yyyy)','date','date',selectedDate)}
           <div class="spot"><div class="muted">Total Qty Across Batches</div><div class="big" id="saleTotalQtyPreview">0</div>${isPartner()?`<div class="muted" style="margin-top:4px">Total Sales Amount: <b id="saleAmountPreview">₹0</b></div>`:''}</div>
         </div>
         <div id="multiBatchContainer">
           ${multiBatchRowsHtml('Spot 1', selectedDate)}
         </div>
         <div class="actions">
-          <button class="save" type="submit">Save All Sales Lines</button>
+          <button class="save" type="submit">Save Sales Entry</button>
         </div>
       </form>
     </div>
 
     <div class="card"><h3>Remaining Batch Stock Across Spot 1, Spot 2, Spot 3 &amp; Central</h3>
-      <p class="muted">Shows what was sold/used and how many coconuts remain in each batch for upcoming sales (e.g., tomorrow).</p>
+      <p class="muted">Shows which batch is currently active for sale and how many coconuts remain in each batch.</p>
       <div class="grid">${batchStockOverviewHtml()}</div>
     </div>
 
     <div class="card"><h3>Sales Reports (Daily & Monthly)</h3>
-      <p>Daily Qty (${selectedDate}): <b>${sum(db.sales.filter(x=>x.date===selectedDate),'qty')}</b> ${isPartner()?`· Daily Amount: <b>${money(sum(db.sales.filter(x=>x.date===selectedDate),'amount'))}</b>`:''}</p>
-      <p>Monthly Qty (${thisMonth}): <b>${sum(mSales,'qty')}</b> ${isPartner()?`· Monthly Amount: <b>${money(sum(mSales,'amount'))}</b>`:''}</p>
+      <p>Daily Qty (${fmtDate(selectedDate)}): <b>${sum(db.sales.filter(x=>toIsoDate(x.date)===selectedDate),'qty')}</b> ${isPartner()?`· Daily Amount: <b>${money(sum(db.sales.filter(x=>toIsoDate(x.date)===selectedDate),'amount'))}</b>`:''}</p>
+      <p>Monthly Qty (${fmtMonth(thisMonth)}): <b>${sum(mSales,'qty')}</b> ${isPartner()?`· Monthly Amount: <b>${money(sum(mSales,'amount'))}</b>`:''}</p>
       ${table(['Spot 1','Spot 2','Spot 3'].map(s=>{
         const ms=mSales.filter(x=>x.spot===s);
         return isPartner()?[s,sum(ms,'qty'),money(sum(ms,'amount')),getSpotStock(s)]:[s,sum(ms,'qty'),getSpotStock(s)];
       }),isPartner()?['Spot','Monthly Qty','Monthly Amount','Remaining Stock']:['Spot','Monthly Qty','Remaining Stock'])}
     </div>
 
-    <div class="card"><h3>Sales Date-wise History</h3>${dateFilter('salesDate')}
-      ${history('sale','salesDate',x=>isPartner()?[safe(x.date),safe(x.spot),safe(x.batchId||'Legacy/FIFO'),x.qty,safe(x.saleType||'normal'),money(x.unitRate??(Number(x.qty)?Number(x.amount||0)/Number(x.qty):0)),money(x.amount)]:[safe(x.date),safe(x.spot),safe(x.batchId||'Legacy/FIFO'),x.qty],isPartner()?['Date','Spot','Batch','Qty','Type','Rate/Coconut','Amount']:['Date','Spot','Batch','Qty'])}
+    <div class="card"><h3>All Date-wise Sales Entries</h3>
+      <p class="muted">All sales entries across all dates are shown below in date order.</p>
+      ${allDateWiseHistory('sale',x=>isPartner()?[safe(fmtDate(x.date)),safe(x.spot),safe(x.batchId||'Legacy/FIFO'),x.qty,safe(x.saleType||'normal'),money(x.unitRate??(Number(x.qty)?Number(x.amount||0)/Number(x.qty):0)),money(x.amount)]:[safe(fmtDate(x.date)),safe(x.spot),safe(x.batchId||'Legacy/FIFO'),x.qty],isPartner()?['Date','Spot','Batch','Qty','Type','Rate/Coconut','Amount']:['Date','Spot','Batch','Qty'])}
     </div>`;
   }
 
   if(current==='payments'){
-    const date=document.getElementById('paymentsDate')?.value||selectedDate;
-    const rows=db.payments.map((x,i)=>({x,i})).filter(o=>o.x.date===date);
+    const rawP=document.getElementById('paymentsDate')?.value;
+    const date=rawP!==undefined?(parseDmyInput(rawP)||selectedDate):selectedDate;
+    const rows=db.payments.map((x,i)=>({x,i})).filter(o=>toIsoDate(o.x.date)===date);
     const d=paymentTotals(rows.map(o=>o.x));
     const mPay=paymentTotals(monthRecords('payments',thisMonth));
     h=`<div class="card"><h3>Record Payment Received (Cash + Online)</h3>
       <p class="muted">Payments received from customers/other sources are kept completely separate from Purchase & Expense payouts.</p>
       <form id="payment">
         <div class="grid">
-          ${field('Payment Date','paymentDate','date',selectedDate)}
+          ${field('Payment Date (dd/mm/yyyy)','paymentDate','date',selectedDate)}
           <label class="field">Spot / Common Account<select name="spot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option><option>Common account</option></select></label>
           ${field('Cash Received (₹)','cashAmount','number','0')}
           ${field('Online Received (₹)','onlineAmount','number','0')}
@@ -616,11 +728,11 @@ function render(){
       </form>
     </div>
     <div class="card"><h3>Payment Reports</h3>
-      <p><b>Daily (${date}):</b> Cash ${money(d.cash)} · Online ${money(d.online)} · Total ${money(d.total)}</p>
-      <p><b>Monthly (${thisMonth}):</b> Cash ${money(mPay.cash)} · Online ${money(mPay.online)} · Total ${money(mPay.total)}</p>
+      <p><b>Daily (${fmtDate(date)}):</b> Cash ${money(d.cash)} · Online ${money(d.online)} · Total ${money(d.total)}</p>
+      <p><b>Monthly (${fmtMonth(thisMonth)}):</b> Cash ${money(mPay.cash)} · Online ${money(mPay.online)} · Total ${money(mPay.total)}</p>
     </div>
     <div class="card"><h3>Payments Date-wise History</h3>${dateFilter('paymentsDate')}
-      ${rows.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Spot/Account</th><th>Mode</th><th>Note</th><th>Amount</th><th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr><td>${safe(o.x.date)}</td><td>${safe(o.x.spot)}</td><td>${safe(o.x.mode)}</td><td>${safe(o.x.note||'—')}</td><td>${money(o.x.amount)}</td><td>${actionButtons('payment',o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No payment entries for this date.</p>'}
+      ${rows.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Spot/Account</th><th>Mode</th><th>Note</th><th>Amount</th><th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr><td>${safe(fmtDate(o.x.date))}</td><td>${safe(o.x.spot)}</td><td>${safe(o.x.mode)}</td><td>${safe(o.x.note||'—')}</td><td>${money(o.x.amount)}</td><td>${actionButtons('payment',o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No payment entries for this date.</p>'}
     </div>`;
   }
 
@@ -640,23 +752,23 @@ function render(){
       h+=`<div class="card"><h3>Set Monthly Opening Stock</h3>
         <form id="opening">
           <div class="grid">
-            <label class="field">Month<input type="month" name="month" value="${safe(thisMonth)}" required></label>
+            <label class="field">Month (mm/yyyy)<input type="text" inputmode="numeric" placeholder="mm/yyyy" name="month" value="${safe(fmtMonth(thisMonth))}" required></label>
             ${field('Opening Stock Quantity','openingQty')}
             ${field('Opening Stock Total Value (₹)','openingValue')}
           </div>
           <button class="save">Save Opening Stock</button>
         </form>
         <h4>Saved Opening Stock Records</h4>
-        ${Object.keys(db.stockOpenings).sort().map(m=>`<div class="spot"><b>${safe(m)}</b> · ${db.stockOpenings[m].qty} coconuts · ${money(db.stockOpenings[m].value)} <button class="editbtn smallbtn" data-opening-edit="${safe(m)}">Edit</button><button class="danger smallbtn" data-opening-delete="${safe(m)}">Delete</button></div>`).join('')||'<p class="muted">No opening stock records yet.</p>'}
+        ${Object.keys(db.stockOpenings).sort().map(m=>`<div class="spot"><b>${safe(fmtMonth(m))}</b> · ${db.stockOpenings[m].qty} coconuts · ${money(db.stockOpenings[m].value)} <button class="editbtn smallbtn" data-opening-edit="${safe(m)}">Edit</button><button class="danger smallbtn" data-opening-delete="${safe(m)}">Delete</button></div>`).join('')||'<p class="muted">No opening stock records yet.</p>'}
       </div>`;
     }
     const wasteBatchOptions = ['Central','Spot 1','Spot 2','Spot 3']
-      .flatMap(sp=>availableBatches(sp==='Central'?null:sp,selectedDate).map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${sp} · ${b.qty} left</option>`))
+      .flatMap(sp=>batchRows(sp==='Central'?null:sp,selectedDate).filter(b=>b.qty>0).map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${sp} · ${b.qty} left</option>`))
       .join('');
     h+=`<div class="card"><h3>Record Stock Wastage</h3>
       <form id="wastage">
         <div class="grid">
-          ${field('Date','date','date',selectedDate)}
+          ${field('Date (dd/mm/yyyy)','date','date',selectedDate)}
           <label class="field">Location<select name="spot"><option>Central</option><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>
           <label class="field">Purchase Batch (Optional)<select name="batchId"><option value="">Auto / Unassigned</option>${wasteBatchOptions}</select></label>
           ${field('Wasted Coconuts','qty')}
@@ -668,18 +780,18 @@ function render(){
     <div class="card"><h3>Daily Family Distribution / Free Use</h3>
       <p class="muted">Record coconuts given to family separately from sales. This reduces stock but never adds sales revenue.</p>
       <form id="familyDistribution"><div class="grid">
-        ${field('Date','familyDate','date',selectedDate)}
+        ${field('Date (dd/mm/yyyy)','familyDate','date',selectedDate)}
         <label class="field">Location<select name="spot" id="familySpot"><option>Central</option><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>
-        <label class="field">Purchase Batch<select name="batchId" id="familyBatch"><option value="">Select batch</option>${['Central','Spot 1','Spot 2','Spot 3'].flatMap(sp=>availableBatches(sp==='Central'?null:sp,selectedDate).map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${sp} · ${b.qty} available</option>`)).join('')}</select></label>
+        <label class="field">Purchase Batch<select name="batchId" id="familyBatch"><option value="">Select batch</option>${['Central','Spot 1','Spot 2','Spot 3'].flatMap(sp=>batchRows(sp==='Central'?null:sp,selectedDate).filter(b=>b.qty>0).map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${sp} · ${b.qty} available</option>`)).join('')}</select></label>
         ${field('Quantity given to family','familyQty')}
         ${field('Recipient / Note','familyNote','text','',false)}
       </div><button class="save">Save Family Distribution</button></form>
-      <h4>Family Distribution History (${selectedDate})</h4>
-      ${table(db.familyDistributions.filter(x=>x.date===selectedDate).map(x=>[safe(x.date),safe(x.spot),safe(x.batchId||'Unassigned'),x.qty,safe(x.note||'—')]),['Date','Location','Batch','Quantity','Note'])}
+      <h4>Family Distribution History (${fmtDate(selectedDate)})</h4>
+      ${table(db.familyDistributions.filter(x=>toIsoDate(x.date)===selectedDate).map(x=>[safe(fmtDate(x.date)),safe(x.spot),safe(x.batchId||'Unassigned'),x.qty,safe(x.note||'—')]),['Date','Location','Batch','Quantity','Note'])}
     </div>
     <div class="card"><h3>Stock Date-wise History</h3>${dateFilter('stockDate')}
       <h4>Wastage History</h4>
-      ${history('wastage','stockDate',x=>[safe(x.date),safe(x.spot||'Central'),safe(x.batchId||'Auto/Unassigned'),x.qty,safe(x.reason||'—')],['Date','Location','Batch','Wasted Qty','Reason'])}
+      ${history('wastage','stockDate',x=>[safe(fmtDate(x.date)),safe(x.spot||'Central'),safe(x.batchId||'Auto/Unassigned'),x.qty,safe(x.reason||'—')],['Date','Location','Batch','Wasted Qty','Reason'])}
     </div>`;
   }
 
@@ -691,7 +803,7 @@ function render(){
     h=`<div class="card"><h3>Record Tempo & Business Expenses (Cash + Online)</h3>
       <form id="expense">
         <div class="grid">
-          ${field('Expense Date','date','date',selectedDate)}
+          ${field('Expense Date (dd/mm/yyyy)','date','date',selectedDate)}
           <label class="field">Category<select name="category"><option>Petrol</option><option>Other Expenses</option><option>Salary</option><option>Transport</option><option>Rent</option><option>Maintenance</option><option>Utilities</option><option>Other</option></select></label>
           ${field('Description','description','text','',false)}
           ${field('Cash Amount (₹)','cashAmount','number','0')}
@@ -700,7 +812,7 @@ function render(){
         <button class="save">Save Expense</button>
       </form>
     </div>
-    <div class="card"><h3>Monthly Tempo Expense Report (${thisMonth})</h3>
+    <div class="card"><h3>Monthly Tempo Expense Report (${fmtMonth(thisMonth)})</h3>
       ${table([
         ['Petrol', money(petrolCO.cash), money(petrolCO.online), money(petrolCO.total)],
         ['Other Expenses', money(otherTempoCO.cash), money(otherTempoCO.online), money(otherTempoCO.total)],
@@ -711,13 +823,14 @@ function render(){
       ${history('expense','expenseDate',x=>{
         const c=x.cashAmount!==undefined?Number(x.cashAmount):Number(x.amount||0);
         const o=Number(x.onlineAmount||0);
-        return [safe(x.date),safe(x.category),safe(x.description||'—'),money(c),money(o),money(c+o)];
+        return [safe(fmtDate(x.date)),safe(x.category),safe(x.description||'—'),money(c),money(o),money(c+o)];
       },['Date','Category','Description','Cash','Online','Total'])}
     </div>`;
   }
 
   if(current==='staff'){
-    const date=document.getElementById('attendanceDate')?.value||selectedDate;
+    const rawAtt=document.getElementById('attendanceDate')?.value;
+    const date=rawAtt!==undefined?(parseDmyInput(rawAtt)||selectedDate):selectedDate;
     const mAtt=monthRecords('attendance', thisMonth);
     h='';
     if(isPartner()){
@@ -732,7 +845,7 @@ function render(){
         </form>
       </div>`;
     }
-    h+=`<div class="card"><h3>Monthly Attendance Screen (${thisMonth}) – Click Name for Full Details</h3>
+    h+=`<div class="card"><h3>Monthly Attendance Screen (${fmtMonth(thisMonth)}) – Click Name for Full Details</h3>
       ${db.staff.length?table(db.staff.map((s,i)=>{
         const empRecs = mAtt.filter(a=>String(a.employeeId)===String(s.id));
         const totalWorking = empRecs.length || 0;
@@ -753,16 +866,16 @@ function render(){
     if(selectedEmpDetailId){
       const emp = db.staff.find(s=>String(s.id)===String(selectedEmpDetailId));
       if(emp){
-        const empHistory = mAtt.filter(a=>String(a.employeeId)===String(emp.id)).sort((a,b)=>a.date.localeCompare(b.date));
-        h+=`<div class="card"><h3>Date-wise Attendance for ${safe(emp.name)} (${thisMonth}) <button class="smallbtn" id="closeEmpDetail">Close</button></h3>
-          ${table(empHistory.map(x=>[safe(x.date),safe(x.status)]),['Date','Status'])}
+        const empHistory = mAtt.filter(a=>String(a.employeeId)===String(emp.id)).sort((a,b)=>toIsoDate(a.date).localeCompare(toIsoDate(b.date)));
+        h+=`<div class="card"><h3>Date-wise Attendance for ${safe(emp.name)} (${fmtMonth(thisMonth)}) <button class="smallbtn" id="closeEmpDetail">Close</button></h3>
+          ${table(empHistory.map(x=>[safe(fmtDate(x.date)),safe(x.status)]),['Date','Status'])}
         </div>`;
       }
     }
 
     if(isPartner()){
       h+=`<div class="card"><h3>Mark Daily Attendance</h3>
-        <label class="field">Attendance Date<input id="attendanceDate" type="date" value="${safe(date)}"></label>
+        <label class="field">Attendance Date (dd/mm/yyyy)<input id="attendanceDate" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" value="${safe(fmtDate(date))}"></label>
         ${db.staff.map(s=>`<div class="spot"><b>${safe(s.name)}</b> (${safe(s.spot||'—')})
           <select data-attendance-employee="${safe(s.id)}">
             <option value="Present">Present</option>
@@ -776,7 +889,8 @@ function render(){
   }
 
   if(current==='reports'){
-    const month=document.getElementById('reportMonth')?.value||thisMonth;
+    const rawM=document.getElementById('reportMonth')?.value;
+    const month=rawM!==undefined?(parseMonthInput(rawM)||thisMonth):thisMonth;
     const pr=profitFor(month);
     const purchases=monthRecords('purchases',month), sales=monthRecords('sales',month), payments=monthRecords('payments',month), expenses=monthRecords('expenses',month), waste=monthRecords('wastage',month), mAtt=monthRecords('attendance',month), opening=openingFor(month);
     const petrolCO = expenseCashOnline(expenses.filter(x=>x.category==='Petrol'));
@@ -785,8 +899,8 @@ function render(){
     const payCO = paymentTotals(payments);
 
     h=`<div class="card"><h3>Monthly Business Report & Profit (19-Point Summary)</h3>
-      <label class="field">Select Month<input type="month" id="reportMonth" value="${safe(month)}"></label>
-      <div class="status"><b>Selected month batch-cost view</b><br>For newly recorded batch-linked sales, cost of goods sold uses each sale's original batch cost. Legacy sales without batch links remain identifiable as legacy records and are not silently assigned a fabricated purchase rate.</div>
+      <label class="field">Select Month (mm/yyyy)<input type="text" inputmode="numeric" placeholder="mm/yyyy" id="reportMonth" value="${safe(fmtMonth(month))}"></label>
+      <div class="status"><b>Selected month batch-cost view (${fmtMonth(month)})</b><br>For newly recorded batch-linked sales, cost of goods sold uses each sale's original batch cost. Legacy sales without batch links remain identifiable as legacy records and are not silently assigned a fabricated purchase rate.</div>
       ${table([
         ['1. Total Purchase Quantity', sum(purchases,'qty')+' coconuts'],
         ['2. Total Purchase Cost', money(sum(purchases,'cost'))],
@@ -834,9 +948,10 @@ function render(){
 
   if(current==='purchase'){
     const calcP=()=>{
-      const dt=document.getElementById('date')?.value||selectedDate;
+      const rawD=document.getElementById('date')?.value;
+      const dt=parseDmyInput(rawD)||selectedDate;
       const bn=document.getElementById('previewBatchName');
-      if(bn) bn.textContent = `Batch ${db.purchases.length+1} - ${dt}`;
+      if(bn) bn.textContent = makeBatchName(db.purchases.length+1, dt);
       const q=Number(document.getElementById('qty')?.value||0);
       const s1=Number(document.getElementById('spot1')?.value||0);
       const s2=Number(document.getElementById('spot2')?.value||0);
@@ -884,14 +999,20 @@ function render(){
 
     const rebuildMulti=()=>{
       if(!container||!spotEl)return;
-      const dVal=saleDate?.value||selectedDate;
+      const parsed=parseDmyInput(saleDate?.value);
+      const dVal=parsed||selectedDate;
       container.innerHTML=multiBatchRowsHtml(spotEl.value,dVal);
       bindMulti();
       recalcMulti();
     };
 
     if(spotEl)spotEl.onchange=rebuildMulti;
-    if(saleDate)saleDate.onchange=()=>{selectedDate=saleDate.value||selectedDate;rebuildMulti()};
+    if(saleDate){
+      saleDate.onchange=()=>{
+        const parsed=parseDmyInput(saleDate.value);
+        if(parsed){selectedDate=parsed;rebuildMulti();}
+      };
+    }
     bindMulti();
     recalcMulti();
   }
@@ -901,16 +1022,19 @@ function render(){
     const qty=+f.get('qty'), cost=+f.get('cost'), transport=+f.get('transport');
     const spot1=+f.get('spot1'), spot2=+f.get('spot2'), spot3=+f.get('spot3');
     const cashPaid=+f.get('cashPaid'), onlinePaid=+f.get('onlinePaid');
-    const dt=f.get('date');
+    const dt=parseDmyInput(f.get('date'));
+    if(!dt)return alert('Enter a valid date in dd/mm/yyyy format.');
     if(qty<=0||cost<0||transport<0)return alert('Enter valid quantity and costs.');
     if(spot1+spot2+spot3>qty)return alert('Total Spot Distribution cannot exceed Total Purchase Quantity.');
-    const batchLabel=`Batch ${db.purchases.length+1} - ${dt}`;
+    const batchLabel=makeBatchName(db.purchases.length+1, dt);
     db.purchases.push({id:id(),batchId:batchLabel,date:dt,qty,cost,transport,unitCost:(cost+transport)/qty,spot1,spot2,spot3,cashPaid,onlinePaid,supplier:f.get('supplier')});
     persist();
   });
 
   form('sale',f=>{
-    const spot=f.get('spot'), saleDate=f.get('date');
+    const spot=f.get('spot');
+    const saleDate=parseDmyInput(f.get('date'));
+    if(!saleDate)throw new Error('Enter a valid sales date in dd/mm/yyyy format.');
     const boxes=[...document.querySelectorAll('#multiBatchContainer [data-multi-batch]')];
     const availList=availableBatches(spot,saleDate);
     const availMap=new Map(availList.map(b=>[b.batchId,b.qty]));
@@ -930,7 +1054,7 @@ function render(){
       }
     }
 
-    if(!entries.length)throw new Error('Enter a sold quantity greater than 0 for at least one batch.');
+    if(!entries.length)throw new Error('Enter a sold quantity greater than 0 for the active batch.');
 
     for(const e of entries){
       const amount=isPartner()?e.qty*e.unitRate:0;
@@ -941,33 +1065,39 @@ function render(){
   });
 
   form('payment',f=>{
-    const date=f.get('paymentDate'), spot=f.get('spot'), note=f.get('note')||'', cash=Number(f.get('cashAmount')||0), online=Number(f.get('onlineAmount')||0);
-    if(!date||cash+online<=0)return alert('Enter a valid date and positive payment amount.');
+    const date=parseDmyInput(f.get('paymentDate')), spot=f.get('spot'), note=f.get('note')||'', cash=Number(f.get('cashAmount')||0), online=Number(f.get('onlineAmount')||0);
+    if(!date||cash+online<=0)return alert('Enter a valid date (dd/mm/yyyy) and positive payment amount.');
     if(cash>0)db.payments.push({date,spot,mode:'Cash',amount:cash,note});
     if(online>0)db.payments.push({date,spot,mode:'Online (UPI/GPay)',amount:online,note});
     persist();
   });
   form('wastage',f=>{
+    const dt=parseDmyInput(f.get('date'));
+    if(!dt)return alert('Enter a valid date in dd/mm/yyyy format.');
     const qty=+f.get('qty'), spot=f.get('spot'), batchId=f.get('batchId')||'';
     if(qty<=0||qty>availableStock())return alert('Enter a valid wastage quantity within available stock.');
     if(batchId){
-      const b=availableBatches(spot==='Central'?null:spot,f.get('date')).find(x=>x.batchId===batchId);
+      const b=batchRows(spot==='Central'?null:spot,dt).find(x=>x.batchId===batchId);
       if(!b||qty>b.qty)return alert(`Not enough stock in ${batchId}. Available: ${b?.qty||0}`);
     }
-    db.wastage.push({date:f.get('date'),spot,batchId,qty,reason:f.get('reason')});
+    db.wastage.push({date:dt,spot,batchId,qty,reason:f.get('reason')});
     persist();
   });
   form('familyDistribution',f=>{
-    const date=f.get('familyDate'),spot=f.get('spot'),batchId=f.get('batchId'),qty=Number(f.get('familyQty')||0),note=f.get('familyNote')||'';
+    const date=parseDmyInput(f.get('familyDate'));
+    if(!date)return alert('Enter a valid date in dd/mm/yyyy format.');
+    const spot=f.get('spot'),batchId=f.get('batchId'),qty=Number(f.get('familyQty')||0),note=f.get('familyNote')||'';
     if(qty<=0||!batchId)return alert('Select a batch and enter a valid quantity.');
-    const batch=availableBatches(spot==='Central'?null:spot,date).find(x=>x.batchId===batchId);
+    const batch=batchRows(spot==='Central'?null:spot,date).find(x=>x.batchId===batchId);
     if(!batch||qty>batch.qty)return alert(`Not enough stock in selected batch. Available: ${batch?.qty||0}`);
     db.familyDistributions.push({id:id(),date,spot,batchId,qty,note});persist();
   });
   form('expense',f=>{
+    const dt=parseDmyInput(f.get('date'));
+    if(!dt)return alert('Enter a valid date in dd/mm/yyyy format.');
     const cashAmount=Number(f.get('cashAmount')||0), onlineAmount=Number(f.get('onlineAmount')||0);
     if(cashAmount+onlineAmount<=0)return alert('Enter a valid Cash or Online amount.');
-    db.expenses.push({date:f.get('date'),category:f.get('category'),description:f.get('description'),cashAmount,onlineAmount,amount:cashAmount+onlineAmount});
+    db.expenses.push({date:dt,category:f.get('category'),description:f.get('description'),cashAmount,onlineAmount,amount:cashAmount+onlineAmount});
     persist();
   });
   form('addEmployee',f=>{
@@ -977,30 +1107,35 @@ function render(){
     persist();
   });
   form('opening',f=>{
-    const month=f.get('month'), qty=Number(f.get('openingQty')), value=Number(f.get('openingValue'));
-    if(!month||qty<0||value<0)return alert('Enter valid opening stock.');
+    const month=parseMonthInput(f.get('month')), qty=Number(f.get('openingQty')), value=Number(f.get('openingValue'));
+    if(!month||qty<0||value<0)return alert('Enter a valid month (mm/yyyy) and opening stock.');
     db.stockOpenings[month]={qty,value,updatedAt:new Date().toISOString()};
     persist();
   });
 
   ['purchaseDate','batchLedgerDate','salesDate','paymentsDate','stockDate','expenseDate','attendanceDate'].forEach(fid=>{
-    const el=document.getElementById(fid);if(el)el.onchange=()=>{selectedDate=el.value||selectedDate;render()};
+    const el=document.getElementById(fid);
+    if(el)el.onchange=()=>{
+      const parsed=parseDmyInput(el.value);
+      if(parsed){selectedDate=parsed;render();}
+    };
   });
   const saveAtt=document.getElementById('saveAttendance');
   if(saveAtt)saveAtt.onclick=()=>{
-    const date=document.getElementById('attendanceDate').value;
+    const date=parseDmyInput(document.getElementById('attendanceDate').value);
+    if(!date)return alert('Enter a valid attendance date in dd/mm/yyyy format.');
     const records=[...document.querySelectorAll('[data-attendance-employee]')].map(el=>{
       const emp=db.staff.find(s=>String(s.id)===el.dataset.attendanceEmployee);
       return {employeeId:emp?.id,employeeName:emp?.name||'Employee',date,status:el.value};
     });
-    db.attendance=db.attendance.filter(a=>!(a.date===date&&records.some(r=>String(r.employeeId)===String(a.employeeId))));
+    db.attendance=db.attendance.filter(a=>!(toIsoDate(a.date)===date&&records.some(r=>String(r.employeeId)===String(a.employeeId))));
     db.attendance.push(...records);
     persist();
   };
   if(current==='staff'){
-    const date=document.getElementById('attendanceDate')?.value;
+    const date=parseDmyInput(document.getElementById('attendanceDate')?.value)||selectedDate;
     document.querySelectorAll('[data-attendance-employee]').forEach(el=>{
-      const a=db.attendance.find(x=>x.date===date&&String(x.employeeId)===el.dataset.attendanceEmployee);
+      const a=db.attendance.find(x=>toIsoDate(x.date)===date&&String(x.employeeId)===el.dataset.attendanceEmployee);
       if(a)el.value=a.status;
     });
   }
@@ -1008,12 +1143,12 @@ function render(){
   const closeEmp=document.getElementById('closeEmpDetail');if(closeEmp)closeEmp.onclick=()=>{selectedEmpDetailId=null;render()};
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editRecord(b.dataset.edit,Number(b.dataset.index)));
   document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.delete,Number(b.dataset.index)));
-  document.querySelectorAll('[data-opening-edit]').forEach(b=>b.onclick=()=>{const m=b.dataset.openingEdit,o=db.stockOpenings[m];const q=prompt('Opening qty for '+m,o.qty);if(q===null)return;const v=prompt('Opening value (₹) for '+m,o.value);if(v===null)return;db.stockOpenings[m]={qty:Number(q),value:Number(v),updatedAt:new Date().toISOString()};persist()});
-  document.querySelectorAll('[data-opening-delete]').forEach(b=>b.onclick=()=>{const m=b.dataset.openingDelete;if(confirm('Delete opening stock for '+m+'?')){delete db.stockOpenings[m];persist()}});
-  const rm=document.getElementById('reportMonth');if(rm)rm.onchange=()=>render();
-  const cm=document.getElementById('saveMonthComplete');if(cm)cm.onclick=()=>{const m=document.getElementById('reportMonth').value;db.meta.monthlyComplete=db.meta.monthlyComplete||{};if(document.getElementById('completeMonth').checked)db.meta.monthlyComplete[m]=true;else delete db.meta.monthlyComplete[m];persist()};
+  document.querySelectorAll('[data-opening-edit]').forEach(b=>b.onclick=()=>{const m=b.dataset.openingEdit,o=db.stockOpenings[m];const q=prompt('Opening qty for '+fmtMonth(m),o.qty);if(q===null)return;const v=prompt('Opening value (₹) for '+fmtMonth(m),o.value);if(v===null)return;db.stockOpenings[m]={qty:Number(q),value:Number(v),updatedAt:new Date().toISOString()};persist()});
+  document.querySelectorAll('[data-opening-delete]').forEach(b=>b.onclick=()=>{const m=b.dataset.openingDelete;if(confirm('Delete opening stock for '+fmtMonth(m)+'?')){delete db.stockOpenings[m];persist()}});
+  const rm=document.getElementById('reportMonth');if(rm)rm.onchange=()=>{if(parseMonthInput(rm.value))render()};
+  const cm=document.getElementById('saveMonthComplete');if(cm)cm.onclick=()=>{const raw=document.getElementById('reportMonth').value;const m=parseMonthInput(raw)||thisMonth;db.meta.monthlyComplete=db.meta.monthlyComplete||{};if(document.getElementById('completeMonth').checked)db.meta.monthlyComplete[m]=true;else delete db.meta.monthlyComplete[m];persist()};
   const excelAll=document.getElementById('excelAll');if(excelAll)excelAll.onclick=exportExcelWorkbook;
-  const backup=document.getElementById('backup');if(backup)backup.onclick=()=>download('coconut-business-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(db,null,2),'application/json');
+  const backup=document.getElementById('backup');if(backup)backup.onclick=()=>download('coconut-business-backup-'+fmtDate(new Date().toLocaleDateString('en-CA')).replace(/\//g,'-')+'.json',JSON.stringify(db,null,2),'application/json');
   const restore=document.getElementById('restoreFile');if(restore)restore.onchange=async()=>{const file=restore.files[0];if(!file)return;try{const inc=JSON.parse(await file.text());if(!confirm('Replace all current records with this backup?'))return;db={...blank(),...inc};normalizeBatchNames();persist();alert('Backup restored.')}catch(e){alert('Invalid backup file.')}};
   document.querySelectorAll('[data-csv]').forEach(b=>b.onclick=()=>exportCsv(b.dataset.csv));
 }
@@ -1021,19 +1156,19 @@ function render(){
 function exportExcelWorkbook(){
   const escXml=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
   const sheet=(name,headers,rows)=>`<Worksheet ss:Name="${escXml(name)}"><Table><Row>${headers.map(h=>`<Cell><Data ss:Type="String">${escXml(h)}</Data></Cell>`).join('')}</Row>${rows.map(r=>`<Row>${r.map(v=>`<Cell><Data ss:Type="${typeof v==='number'&&Number.isFinite(v)?'Number':'String'}">${escXml(v)}</Data></Cell>`).join('')}</Row>`).join('')}</Table></Worksheet>`;
-  const purchases=db.purchases.map(p=>[p.date,p.batchId,p.supplier,p.qty,p.cost,p.transport,(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)),p.spot1,p.spot2,p.spot3]);
-  const sales=db.sales.map(x=>[x.date,x.spot,x.batchId||'Legacy/FIFO',x.qty,x.saleType||'normal',x.unitRate??(Number(x.qty)?Number(x.amount||0)/Number(x.qty):0),x.amount]);
-  const family=db.familyDistributions.map(x=>[x.date,x.spot,x.batchId,x.qty,x.note||'',Number(x.qty||0)*batchCost(x.batchId)]);
-  const stock=['Central','Spot 1','Spot 2','Spot 3'].flatMap(sp=>batchRows(sp==='Central'?null:sp).map(b=>[sp,b.batchId,b.date,b.qty,b.unitCost,b.qty*b.unitCost]));
-  const months=[...new Set([...db.purchases,...db.sales,...db.expenses].map(x=>(x.date||'').slice(0,7)).filter(Boolean))].sort();
-  const daily=[...new Set([...db.purchases,...db.sales,...db.familyDistributions,...db.wastage].map(x=>x.date).filter(Boolean))].sort().map(d=>{const x=dailyBatchSummary(d);return [d,sum(db.purchases.filter(p=>p.date===d),'qty'),sum(db.purchases.filter(p=>p.date===d),'cost'),x.qty,x.revenue,x.cost,x.grossProfit,x.familyQty,x.wasteQty];});
-  const monthly=months.map(m=>{const pr=profitFor(m);return [m,sum(monthRecords('purchases',m),'qty'),sum(monthRecords('purchases',m),'cost'),sum(monthRecords('sales',m),'qty'),sum(monthRecords('sales',m),'amount'),pr.costConsumed,pr.salary,pr.other,pr.profit,pr.missing.join('; ')];});
+  const purchases=db.purchases.map(p=>[fmtDate(p.date),p.batchId,p.supplier,p.qty,p.cost,p.transport,(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)),p.spot1,p.spot2,p.spot3]);
+  const sales=db.sales.map(x=>[fmtDate(x.date),x.spot,x.batchId||'Legacy/FIFO',x.qty,x.saleType||'normal',x.unitRate??(Number(x.qty)?Number(x.amount||0)/Number(x.qty):0),x.amount]);
+  const family=db.familyDistributions.map(x=>[fmtDate(x.date),x.spot,x.batchId,x.qty,x.note||'',Number(x.qty||0)*batchCost(x.batchId)]);
+  const stock=['Central','Spot 1','Spot 2','Spot 3'].flatMap(sp=>batchRows(sp==='Central'?null:sp).map(b=>[sp,b.batchId,fmtDate(b.date),b.qty,b.unitCost,b.qty*b.unitCost]));
+  const months=[...new Set([...db.purchases,...db.sales,...db.expenses].map(x=>toIsoDate(x.date).slice(0,7)).filter(Boolean))].sort();
+  const daily=[...new Set([...db.purchases,...db.sales,...db.familyDistributions,...db.wastage].map(x=>toIsoDate(x.date)).filter(Boolean))].sort().map(d=>{const x=dailyBatchSummary(d);return [fmtDate(d),sum(db.purchases.filter(p=>toIsoDate(p.date)===d),'qty'),sum(db.purchases.filter(p=>toIsoDate(p.date)===d),'cost'),x.qty,x.revenue,x.cost,x.grossProfit,x.familyQty,x.wasteQty];});
+  const monthly=months.map(m=>{const pr=profitFor(m);return [fmtMonth(m),sum(monthRecords('purchases',m),'qty'),sum(monthRecords('purchases',m),'cost'),sum(monthRecords('sales',m),'qty'),sum(monthRecords('sales',m),'amount'),pr.costConsumed,pr.salary,pr.other,pr.profit,pr.missing.join('; ')];});
   const spots=['Spot 1','Spot 2','Spot 3'].map(sp=>[sp,getSpotStock(sp),sum(db.sales.filter(x=>x.spot===sp),'qty'),sum(db.familyDistributions.filter(x=>x.spot===sp),'qty'),sum(db.wastage.filter(x=>x.spot===sp),'qty')]);
-  const expenses=db.expenses.map(x=>[x.date,x.category,x.description||'',x.cashAmount??x.amount??0,x.onlineAmount??0,Number(x.cashAmount??x.amount??0)+Number(x.onlineAmount??0)]);
-  const waste=db.wastage.map(x=>[x.date,x.spot||'Central',x.batchId||'Legacy/FIFO',x.qty,x.reason||'']);
-  const payments=db.payments.map(x=>[x.date,x.spot,x.mode,x.note||'',x.amount]);
+  const expenses=db.expenses.map(x=>[fmtDate(x.date),x.category,x.description||'',x.cashAmount??x.amount??0,x.onlineAmount??0,Number(x.cashAmount??x.amount??0)+Number(x.onlineAmount??0)]);
+  const waste=db.wastage.map(x=>[fmtDate(x.date),x.spot||'Central',x.batchId||'Legacy/FIFO',x.qty,x.reason||'']);
+  const payments=db.payments.map(x=>[fmtDate(x.date),x.spot,x.mode,x.note||'',x.amount]);
   const xml=`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet('Daily Summary',['Date','Purchased Qty','Purchase Cost','Sold Qty','Sales Revenue','Batch COGS','Batch Gross Profit','Family Qty','Wastage Qty'],daily)}${sheet('Purchase Register',['Date','Batch','Supplier','Quantity','Purchase Cost','Transport','Landed Cost/Coconut','Spot 1','Spot 2','Spot 3'],purchases)}${sheet('Sales Register',['Date','Spot','Batch','Quantity','Sale Type','Selling Rate/Coconut','Sales Amount'],sales)}${sheet('Batch-wise Stock',['Location','Batch','Purchase Date','Remaining Qty','Cost/Coconut','Remaining Stock Value'],stock)}${sheet('Family Distribution',['Date','Location','Batch','Quantity','Note','Cost Value'],family)}${sheet('Wastage Register',['Date','Location','Batch','Quantity','Reason'],waste)}${sheet('Spot-wise Stock',['Spot','Remaining Stock','Sold Qty','Family Qty','Wastage Qty'],spots)}${sheet('Expenses',['Date','Category','Description','Cash','Online','Total'],expenses)}${sheet('Payments',['Date','Account/Spot','Mode','Note','Amount'],payments)}${sheet('Monthly Profit',['Month','Purchase Qty','Purchase Cost','Sales Qty','Sales Revenue','COGS (existing monthly method)','Salary','Other Expenses','Estimated Profit','Review Notes'],monthly)}</Workbook>`;
-  download('coconut-business-reports-'+new Date().toISOString().slice(0,10)+'.xls',xml,'application/vnd.ms-excel;charset=utf-8');
+  download('coconut-business-reports-'+fmtDate(new Date().toLocaleDateString('en-CA')).replace(/\//g,'-')+'.xls',xml,'application/vnd.ms-excel;charset=utf-8');
 }
 
 function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -1051,7 +1186,7 @@ function exportCsv(which){
   };
   let rows=[];
   const types=which==='all'?Object.keys(defs):[which];
-  for(const type of types){for(const x of db[type]||[])rows.push([type,...defs[type].map(k=>x[k]??'')])}
+  for(const type of types){for(const x of db[type]||[])rows.push([type,...defs[type].map(k=>k==='date'?fmtDate(x[k]??''):(x[k]??''))])}
   const headers=['Record type',...([...new Set(types.flatMap(t=>defs[t]||[]))])];
   const body=rows.map(r=>{const obj={};(defs[r[0]]||[]).forEach((k,i)=>obj[k]=r[i+1]);return [r[0],...headers.slice(1).map(k=>obj[k]??'')]});
   download('coconut-business-'+which+'.csv','\ufeff'+[headers,...body].map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv;charset=utf-8');
