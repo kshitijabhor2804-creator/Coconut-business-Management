@@ -427,6 +427,21 @@ function batchStockOverviewHtml(){
   }).join('');
 }
 
+function saleLineBoxHtml(lineNum, spot, dt){
+  const list=availableBatches(spot, dt);
+  const opts=`<option value="">-- Select Batch --</option>`+list.map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.qty} left${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</option>`).join('');
+  return `<div class="spot" data-sale-line="${lineNum}">
+    <b>Batch Line ${lineNum}</b>
+    <div class="grid">
+      <label class="field">Purchase Batch<select name="batchId_${lineNum}" class="sale-batch-select" data-line="${lineNum}">${opts}</select></label>
+      <label class="field">Sold Quantity<input name="qty_${lineNum}" class="sale-qty-input" data-line="${lineNum}" type="number" min="0" step="any" value="0"></label>
+      <label class="field">Sale Type<select name="saleType_${lineNum}"><option value="normal">Normal sale</option><option value="discounted">Discounted sale</option></select></label>
+      ${isPartner()?`<label class="field">Selling Rate per Coconut (₹)<input name="unitRate_${lineNum}" class="sale-rate-input" data-line="${lineNum}" type="number" min="0" step="any" value="0"></label>`:''}
+      ${isPartner()?`<div class="spot" style="margin:0"><div class="muted">Line ${lineNum} Amount</div><div class="big sale-line-amt" data-line="${lineNum}">₹0</div></div>`:''}
+    </div>
+  </div>`;
+}
+
 function render(){
   const todayStr = new Date().toLocaleDateString('en-CA');
   const thisMonth = selectedDate.slice(0,7);
@@ -557,22 +572,22 @@ function render(){
   /* ---- 3. SALES ---- */
   if(current==='sales'){
     const mSales = monthRecords('sales', thisMonth);
-    const initBatches = availableBatches('Spot 1', selectedDate);
-    h=`<div class="card"><h3>Record Spot-wise Sales (Enter Each Batch Separately)</h3>
-      <p class="muted">Example: For a 500 sale at Spot 1 (400 from an earlier batch + 100 from today's batch), save 400 under the earlier batch and then save 100 under today's batch—or use <b>Save &amp; Add Another Batch Line</b>.</p>
+    h=`<div class="card"><h3>Record Spot-wise Sales (Day 2 Split Batch Entry)</h3>
+      <p class="muted">Pick <b>Spot</b> and <b>Sales Date</b>, then enter <b>Line 1</b> (e.g., Batch 1 · 100 · rate) and <b>Line 2</b> (e.g., Batch 2 · 400 · rate) and click <b>Save All Sales Lines</b>—or click <b>Save Sales</b> for one line at a time.</p>
       <form id="sale">
         <div class="grid">
           <label class="field">Spot<select name="spot" id="saleSpot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>
           ${field('Sales Date','date','date',selectedDate)}
-          <label class="field">Purchase Batch<select name="batchId" id="saleBatch" required>${initBatches.map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.qty} left${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</option>`).join('')||'<option value="">No batch stock available</option>'}</select></label>
-          ${field('Sold Quantity (from this batch)','qty')}
-          <label class="field">Sale Type<select name="saleType"><option value="normal">Normal sale</option><option value="discounted">Discounted sale</option></select></label>
-          ${isPartner()?field('Actual Selling Rate per Coconut (₹)','unitRate','number','0'):''}
-          ${isPartner()?'<div class="spot"><div class="muted">Calculated sales amount</div><div class="big" id="saleAmountPreview">₹0</div></div>':''}
+          <div class="spot"><div class="muted">Total Qty Entered</div><div class="big" id="saleTotalQtyPreview">0</div>${isPartner()?`<div class="muted" style="margin-top:4px">Total Amount: <b id="saleAmountPreview">₹0</b></div>`:''}</div>
+        </div>
+        <div id="saleLinesContainer">
+          ${saleLineBoxHtml(1, 'Spot 1', selectedDate)}
+          ${saleLineBoxHtml(2, 'Spot 1', selectedDate)}
         </div>
         <div class="actions">
-          <button class="save" type="submit">Save Sales</button>
-          <button type="button" id="saveAndSplit">Save &amp; Add Another Batch Line (Same Spot &amp; Date)</button>
+          <button type="button" id="addSaleLineBtn">+ Add Batch Line</button>
+          <button class="save" type="submit" data-sale-mode="all">Save All Sales Lines</button>
+          <button type="button" id="saveSingleSaleBtn" data-sale-mode="single">Save Sales (Line 1 Only)</button>
         </div>
       </form>
     </div>
@@ -856,22 +871,64 @@ function render(){
   }
 
   if(current==='sales'){
-    const spotEl=document.getElementById('saleSpot'), batchEl=document.getElementById('saleBatch'), saleDate=document.querySelector('#sale input[name="date"]');
-    const refreshBatches=()=>{
-      if(!spotEl||!batchEl)return;
+    const spotEl=document.getElementById('saleSpot');
+    const saleDate=document.querySelector('#sale input[name="date"]');
+    const container=document.getElementById('saleLinesContainer');
+    const addBtn=document.getElementById('addSaleLineBtn');
+    let nextLineNum=3;
+
+    const refreshAllBatchSelects=()=>{
+      if(!spotEl||!container)return;
       const dVal=saleDate?.value||selectedDate;
       const list=availableBatches(spotEl.value,dVal);
-      batchEl.innerHTML=list.map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.qty} left${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</option>`).join('')||'<option value="">No batch stock available</option>';
+      const opts=`<option value="">-- Select Batch --</option>`+list.map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.qty} left${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</option>`).join('');
+      container.querySelectorAll('.sale-batch-select').forEach(sel=>{
+        const cur=sel.value;
+        sel.innerHTML=opts;
+        if(cur && [...sel.options].some(o=>o.value===cur))sel.value=cur;
+      });
     };
-    if(spotEl)spotEl.onchange=refreshBatches;
-    if(saleDate)saleDate.onchange=()=>{selectedDate=saleDate.value||selectedDate;refreshBatches()};
-    const q=document.getElementById('qty'),r=document.getElementById('unitRate');
-    const preview=()=>{const el=document.getElementById('saleAmountPreview');if(el)el.textContent=money(Number(q?.value||0)*Number(r?.value||0));};
-    if(q)q.oninput=preview;if(r)r.oninput=preview;
+
+    const recalcSalePreview=()=>{
+      if(!container)return;
+      let totalQty=0, totalAmt=0;
+      container.querySelectorAll('[data-sale-line]').forEach(box=>{
+        const q=Number(box.querySelector('.sale-qty-input')?.value||0);
+        const r=Number(box.querySelector('.sale-rate-input')?.value||0);
+        const amt=q*r;
+        totalQty+=q;
+        totalAmt+=amt;
+        const amtBox=box.querySelector('.sale-line-amt');
+        if(amtBox)amtBox.textContent=money(amt);
+      });
+      const qEl=document.getElementById('saleTotalQtyPreview');
+      if(qEl)qEl.textContent=totalQty;
+      const aEl=document.getElementById('saleAmountPreview');
+      if(aEl)aEl.textContent=money(totalAmt);
+    };
+
+    const bindLineEvents=()=>{
+      if(!container)return;
+      container.querySelectorAll('.sale-qty-input, .sale-rate-input').forEach(inp=>{inp.oninput=recalcSalePreview});
+    };
+
+    if(spotEl)spotEl.onchange=refreshAllBatchSelects;
+    if(saleDate)saleDate.onchange=()=>{selectedDate=saleDate.value||selectedDate;refreshAllBatchSelects()};
+    if(addBtn && container){
+      addBtn.onclick=()=>{
+        const sp=spotEl?.value||'Spot 1';
+        const dt=saleDate?.value||selectedDate;
+        container.insertAdjacentHTML('beforeend',saleLineBoxHtml(nextLineNum++,sp,dt));
+        bindLineEvents();
+        recalcSalePreview();
+      };
+    }
+    bindLineEvents();
+    recalcSalePreview();
   }
 
   /* ---- FORM SUBMISSIONS ---- */
-  const form=(fid,fn)=>{const f=document.getElementById(fid);if(f)f.onsubmit=e=>{e.preventDefault();try{fn(new FormData(f))}catch(err){alert(err.message||'Could not save.')}}};
+  const form=(fid,fn)=>{const f=document.getElementById(fid);if(f)f.onsubmit=e=>{e.preventDefault();try{fn(new FormData(f),e.submitter?.dataset?.saleMode||'all')}catch(err){alert(err.message||'Could not save.')}}};
   form('purchase',f=>{
     const qty=+f.get('qty'), cost=+f.get('cost'), transport=+f.get('transport');
     const spot1=+f.get('spot1'), spot2=+f.get('spot2'), spot3=+f.get('spot3');
@@ -884,42 +941,48 @@ function render(){
     persist();
   });
 
-  function saveSaleFromFormData(f, keepSplitContext=false){
-    const spot=f.get('spot'), qty=+f.get('qty'), batchId=f.get('batchId'), saleDate=f.get('date');
-    const unitRate=isPartner()?Number(f.get('unitRate')||0):0;
-    const batch=availableBatches(spot,saleDate).find(x=>x.batchId===batchId);
-    if(qty<=0||!batchId||!batch)throw new Error('Select a valid purchase batch and quantity.');
-    if(qty>batch.qty)throw new Error(`Not enough stock in ${batchId} for ${spot}. Available: ${batch.qty}`);
-    if(isPartner()&&unitRate<=0)throw new Error('Enter the actual selling rate per coconut.');
-    const amount=isPartner()?qty*unitRate:0;
-    db.sales.push({id:id(),date:saleDate,spot,qty,amount,batchId,unitRate,saleType:f.get('saleType')||'normal'});
-    if(keepSplitContext){
-      selectedDate=saleDate;
-    }
-    persist();
-    if(keepSplitContext){
-      const spEl=document.getElementById('saleSpot');
-      const dtEl=document.querySelector('#sale input[name="date"]');
-      if(spEl)spEl.value=spot;
-      if(dtEl)dtEl.value=saleDate;
-      const list=availableBatches(spot,saleDate);
-      const bEl=document.getElementById('saleBatch');
-      if(bEl){
-        bEl.innerHTML=list.map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.qty} left${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</option>`).join('')||'<option value="">No batch stock available</option>';
+  function processSalesSubmit(f, mode='all'){
+    const spot=f.get('spot'), saleDate=f.get('date');
+    const lineBoxes=[...document.querySelectorAll('#saleLinesContainer [data-sale-line]')];
+    const targetBoxes=mode==='single'?lineBoxes.slice(0,1):lineBoxes;
+    const items=[];
+    for(const box of targetBoxes){
+      const ln=box.dataset.saleLine;
+      const batchId=f.get('batchId_'+ln)||'';
+      const qty=Number(f.get('qty_'+ln)||0);
+      const saleType=f.get('saleType_'+ln)||'normal';
+      const unitRate=isPartner()?Number(f.get('unitRate_'+ln)||0):0;
+      if(qty>0 || batchId){
+        if(!batchId)throw new Error(`Select a Purchase Batch for Batch Line ${ln}.`);
+        if(qty<=0)throw new Error(`Enter a valid Sold Quantity for Batch Line ${ln}.`);
+        if(isPartner()&&unitRate<=0)throw new Error(`Enter a valid Selling Rate per coconut for Batch Line ${ln}.`);
+        items.push({batchId,qty,saleType,unitRate});
       }
-      const qEl=document.getElementById('qty');
-      if(qEl){qEl.value='';qEl.focus()}
-      const prevEl=document.getElementById('saleAmountPreview');
-      if(prevEl)prevEl.textContent=money(0);
     }
+    if(!items.length)throw new Error('Enter quantity and select a batch for at least one sale line.');
+
+    const availList=availableBatches(spot,saleDate);
+    const remainingMap=new Map(availList.map(b=>[b.batchId,b.qty]));
+    for(const it of items){
+      const rem=remainingMap.get(it.batchId)??0;
+      if(it.qty>rem)throw new Error(`Not enough stock in ${it.batchId} for ${spot}. Available: ${rem}`);
+      remainingMap.set(it.batchId,rem-it.qty);
+    }
+
+    for(const it of items){
+      const amount=isPartner()?it.qty*it.unitRate:0;
+      db.sales.push({id:id(),date:saleDate,spot,qty:it.qty,amount,batchId:it.batchId,unitRate:it.unitRate,saleType:it.saleType});
+    }
+    selectedDate=saleDate;
+    persist();
   }
 
-  form('sale',f=>{saveSaleFromFormData(f,false)});
-  const splitBtn=document.getElementById('saveAndSplit');
-  if(splitBtn)splitBtn.onclick=()=>{
+  form('sale',(f,mode)=>processSalesSubmit(f,mode));
+  const singleSaleBtn=document.getElementById('saveSingleSaleBtn');
+  if(singleSaleBtn)singleSaleBtn.onclick=()=>{
     const fEl=document.getElementById('sale');
     if(!fEl)return;
-    try{saveSaleFromFormData(new FormData(fEl),true)}catch(err){alert(err.message||'Could not save split line.')}
+    try{processSalesSubmit(new FormData(fEl),'single')}catch(err){alert(err.message||'Could not save.')}
   };
 
   form('payment',f=>{
