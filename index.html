@@ -77,8 +77,7 @@ const blank=()=>({purchases:[],sales:[],payments:[],staff:[],attendance:[],expen
 
 let db;
 try{db=JSON.parse(localStorage.getItem(KEY)||'null')||JSON.parse(localStorage.getItem(OLD)||'null')||JSON.parse(localStorage.getItem(OLDER)||'null')||blank()}catch(e){db=blank()}
-try{const
-  legacy=JSON.parse(localStorage.getItem(OLDER)||'null');if(legacy){for(const k of ['purchases','sales','payments','staff','attendance','expenses'])if(Array.isArray(legacy[k])&&(!Array.isArray(db[k])||db[k].length===0))db[k]=legacy[k]}}catch(e){}
+try{const legacy=JSON.parse(localStorage.getItem(OLDER)||'null');if(legacy){for(const k of ['purchases','sales','payments','staff','attendance','expenses'])if(Array.isArray(legacy[k])&&(!Array.isArray(db[k])||db[k].length===0))db[k]=legacy[k]}}catch(e){}
 const base=blank(); for(const k of Object.keys(base)){if(db[k]===undefined)db[k]=base[k]}
 for(const k of ['purchases','sales','payments','staff','attendance','expenses','wastage','familyDistributions','stockAdjustments'])if(!Array.isArray(db[k]))db[k]=[];
 // Add stable batch identifiers to legacy purchases without deleting or rewriting their financial data.
@@ -173,8 +172,7 @@ function batchRows(spot, throughDate='9999-99-99'){
   })).filter(x=>x.qty>0).sort((a,b)=>a.date.localeCompare(b.date));
   const outs=[];
   for(const x of db.sales.filter(x=>(x.date||'')<=throughDate&&(!spot||x.spot===spot)))outs.push({...x,_kind:'sale'});
-  for(const x of
-      db.wastage.filter(x=>(x.date||'')<=throughDate&&(!spot||!x.spot||x.spot===spot)))outs.push({...x,_kind:'waste'});
+  for(const x of db.wastage.filter(x=>(x.date||'')<=throughDate&&(!spot||!x.spot||x.spot===spot)))outs.push({...x,_kind:'waste'});
   for(const x of db.familyDistributions.filter(x=>(x.date||'')<=throughDate&&(!spot||x.spot===spot)))outs.push({...x,_kind:'family'});
   outs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   for(const out of outs){
@@ -571,8 +569,9 @@ function render(){
         </div>`;
       }
     }
- if(isPartner()){
-   h+=`<div class="card"><h3>Mark Daily Attendance</h3>
+
+    if(isPartner()){
+      h+=`<div class="card"><h3>Mark Daily Attendance</h3>
         <label class="field">Attendance Date<input id="attendanceDate" type="date" value="${safe(date)}"></label>
         ${db.staff.map(s=>`<div class="spot"><b>${safe(s.name)}</b> (${safe(s.spot||'—')})
           <select data-attendance-employee="${safe(s.id)}">
