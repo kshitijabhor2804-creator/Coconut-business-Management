@@ -61,7 +61,7 @@ td,th{text-align:left;padding:8px 5px;border-bottom:1px solid #e4ece6;vertical-a
 
 <main class="wrap">
   <div class="notice">
-    <b>Data storage:</b> Preserves all records in this browser using local storage (v1/v2/v3 compatible). For multi-device live access and strict RLS database security, connect to Supabase. Download JSON backups regularly.
+    <b>Data storage:</b> Preserves all records in this browser using local storage (v1/v2/v3/v4 compatible). For multi-device live access and strict RLS database security, connect to Supabase. Download JSON backups regularly.
   </div>
 
   <section class="cards" id="topCards"></section>
@@ -73,17 +73,44 @@ td,th{text-align:left;padding:8px 5px;border-bottom:1px solid #e4ece6;vertical-a
 <script>
 'use strict';
 const KEY='coconut-business-preview-v3', OLD='coconut-business-preview-v2', OLDER='coconut-business-preview-v1';
-const blank=()=>({purchases:[],sales:[],payments:[],staff:[],attendance:[],expenses:[],wastage:[],familyDistributions:[],stockOpenings:{},stockAdjustments:[],meta:{version:4,monthlyComplete:{}}});
+const blank=()=>({purchases:[],sales:[],payments:[],staff:[],attendance:[],expenses:[],wastage:[],familyDistributions:[],stockOpenings:{},stockAdjustments:[],meta:{version:6,monthlyComplete:{}}});
 
 let db;
 try{db=JSON.parse(localStorage.getItem(KEY)||'null')||JSON.parse(localStorage.getItem(OLD)||'null')||JSON.parse(localStorage.getItem(OLDER)||'null')||blank()}catch(e){db=blank()}
 try{const legacy=JSON.parse(localStorage.getItem(OLDER)||'null');if(legacy){for(const k of ['purchases','sales','payments','staff','attendance','expenses'])if(Array.isArray(legacy[k])&&(!Array.isArray(db[k])||db[k].length===0))db[k]=legacy[k]}}catch(e){}
 const base=blank(); for(const k of Object.keys(base)){if(db[k]===undefined)db[k]=base[k]}
 for(const k of ['purchases','sales','payments','staff','attendance','expenses','wastage','familyDistributions','stockAdjustments'])if(!Array.isArray(db[k]))db[k]=[];
-// Add stable batch identifiers to legacy purchases without deleting or rewriting their financial data.
-db.purchases.forEach((p,i)=>{if(!p.batchId)p.batchId='LEGACY-'+String(i+1).padStart(4,'0');});
 if(!db.stockOpenings||typeof db.stockOpenings!=='object')db.stockOpenings={};
-db.meta=db.meta||{version:3,monthlyComplete:{}};
+db.meta=db.meta||{version:6,monthlyComplete:{}};
+
+const id=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+
+// Normalize purchase batch names to "Batch N - YYYY-MM-DD" while preserving links from sales/wastage/family
+function normalizeBatchNames(){
+  const oldToNew=new Map();
+  db.purchases.forEach((p,i)=>{
+    const num=i+1;
+    const dt=p.date||'unknown-date';
+    const newName=`Batch ${num} - ${dt}`;
+    const prevName=p.batchId;
+    if(!p.id)p.id='p-'+num+'-'+id();
+    if(prevName && prevName!==newName){
+      oldToNew.set(prevName,newName);
+      if(p.id)oldToNew.set(p.id,newName);
+    } else if(p.id){
+      oldToNew.set(p.id,newName);
+    }
+    p.batchId=newName;
+  });
+  for(const bucket of ['sales','wastage','familyDistributions']){
+    for(const rec of db[bucket]){
+      if(rec.batchId && oldToNew.has(rec.batchId)){
+        rec.batchId=oldToNew.get(rec.batchId);
+      }
+    }
+  }
+}
+normalizeBatchNames();
 
 let current='dashboard';
 let role='partner';
@@ -95,9 +122,8 @@ const sum=(a,k)=>a.reduce((s,x)=>s+Number(x[k]||0),0);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isCash=x=>String(x.mode||'').trim().toLowerCase()==='cash';
 const isPartner=()=>role==='partner';
-const id=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 
-function persist(){db.meta.version=4;localStorage.setItem(KEY,JSON.stringify(db));render()}
+function persist(){normalizeBatchNames();db.meta.version=6;localStorage.setItem(KEY,JSON.stringify(db));render()}
 function field(label,idName,type='number',value='',required=true){
   return `<label class="field">${label}<input id="${idName}" name="${idName}" type="${type}" value="${safe(value)}" ${type==='number'?'min="0" step="any"':''} ${required?'required':''}></label>`;
 }
@@ -110,7 +136,7 @@ function actionButtons(type,index){
   return `<button type="button" class="editbtn smallbtn" data-edit="${type}" data-index="${index}">Edit</button><button type="button" class="danger smallbtn" data-delete="${type}" data-index="${index}">Delete</button>`;
 }
 
-/* ---- STOCK CALCULATIONS (Central + Spot-wise) ---- */
+/* ---- STOCK CALCULATIONS (Central + Spot-wise + Batch-wise) ---- */
 function getPurchaseDist(p){
   const s1=Number(p.spot1||0), s2=Number(p.spot2||0), s3=Number(p.spot3||0);
   const central=Number(p.qty||0)-s1-s2-s3;
@@ -155,43 +181,168 @@ function expenseCashOnline(expList){
       cash+=Number(e.cashAmount||0);
       online+=Number(e.onlineAmount||0);
     } else {
-      cash+=Number(e.amount||0); // legacy expenses default to cash
+      cash+=Number(e.amount||0);
     }
   }
   return {cash, online, total:cash+online};
 }
 
-// Batch-level stock is reconstructed from purchase distributions and all dated stock-out records.
+// Batch-level stock reconstructed per spot (or Central when spot is null/falsy)
 function batchRows(spot, throughDate='9999-99-99'){
   const key=spot==='Spot 1'?'spot1':spot==='Spot 2'?'spot2':spot==='Spot 3'?'spot3':null;
   const rows=db.purchases.filter(p=>(p.date||'')<=throughDate).map((p,i)=>({
-    batchId:p.batchId||('LEGACY-'+String(i+1).padStart(4,'0')),date:p.date||'',supplier:p.supplier||'',
+    batchId:p.batchId||(`Batch ${i+1} - ${p.date||''}`),
+    date:p.date||'',
+    supplier:p.supplier||'',
+    allocatedQty:key?Number(p[key]||0):Math.max(0,Number(p.qty||0)-Number(p.spot1||0)-Number(p.spot2||0)-Number(p.spot3||0)),
     qty:key?Number(p[key]||0):Math.max(0,Number(p.qty||0)-Number(p.spot1||0)-Number(p.spot2||0)-Number(p.spot3||0)),
     unitCost:(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)),
     purchaseQty:Number(p.qty||0),cost:Number(p.cost||0),transport:Number(p.transport||0)
-  })).filter(x=>x.qty>0).sort((a,b)=>a.date.localeCompare(b.date));
+  })).filter(x=>x.allocatedQty>0);
+
   const outs=[];
   for(const x of db.sales.filter(x=>(x.date||'')<=throughDate&&(!spot||x.spot===spot)))outs.push({...x,_kind:'sale'});
   for(const x of db.wastage.filter(x=>(x.date||'')<=throughDate&&(!spot||!x.spot||x.spot===spot)))outs.push({...x,_kind:'waste'});
   for(const x of db.familyDistributions.filter(x=>(x.date||'')<=throughDate&&(!spot||x.spot===spot)))outs.push({...x,_kind:'family'});
   outs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+
   for(const out of outs){
     let remaining=Number(out.qty||0); if(!remaining)continue;
-    if(out.batchId){const b=rows.find(x=>x.batchId===out.batchId);if(b)b.qty=Math.max(0,b.qty-remaining);continue;}
-    // Historical records had no batch reference; allocate them FIFO for reporting only.
-    for(const b of rows){if(b.qty<=0)continue;const used=Math.min(b.qty,remaining);b.qty-=used;remaining-=used;if(remaining<=0)break;}
+    if(out.batchId){
+      const b=rows.find(x=>x.batchId===out.batchId);
+      if(b)b.qty=Math.max(0,b.qty-remaining);
+      continue;
+    }
+    for(const b of rows){
+      if(b.qty<=0)continue;
+      const used=Math.min(b.qty,remaining);
+      b.qty-=used;remaining-=used;
+      if(remaining<=0)break;
+    }
   }
   return rows;
 }
 function availableBatches(spot,date=selectedDate){return batchRows(spot,date).filter(b=>b.qty>0)}
 function batchCost(batchId){const p=db.purchases.find(x=>x.batchId===batchId);return p?(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)):0;}
+
 function dailyBatchSummary(date){
   const sales=db.sales.filter(x=>x.date===date);let revenue=0,cost=0,qty=0,normal=0,discount=0;
-  for(const x of sales){const q=Number(x.qty||0),rate=Number(x.unitRate||((q>0)?Number(x.amount||0)/q:0));revenue+=Number(x.amount||q*rate);qty+=q;const c=x.batchId?batchCost(x.batchId):0;cost+=q*c;if(x.saleType==='discounted')discount+=q;else normal+=q;}
+  for(const x of sales){
+    const q=Number(x.qty||0),rate=Number(x.unitRate||((q>0)?Number(x.amount||0)/q:0));
+    revenue+=Number(x.amount||q*rate);qty+=q;
+    const c=x.batchId?batchCost(x.batchId):0;
+    cost+=q*c;
+    if(x.saleType==='discounted')discount+=q;else normal+=q;
+  }
   const family=db.familyDistributions.filter(x=>x.date===date),waste=db.wastage.filter(x=>x.date===date);
   const familyCost=family.reduce((a,x)=>a+Number(x.qty||0)*(x.batchId?batchCost(x.batchId):0),0);
   const wasteCost=waste.reduce((a,x)=>a+Number(x.qty||0)*(x.batchId?batchCost(x.batchId):0),0);
-  return {sales, revenue,cost,qty,normal,discount,familyQty:sum(family,'qty'),familyCost,wasteQty:sum(waste,'qty'),wasteCost,grossProfit:revenue-cost};
+  return {sales,revenue,cost,qty,normal,discount,familyQty:sum(family,'qty'),familyCost,wasteQty:sum(waste,'qty'),wasteCost,grossProfit:revenue-cost};
+}
+
+// Day-wise sales breakdown by batch for the Purchase section
+function dailySalesByBatchHtml(date){
+  const sales=db.sales.filter(x=>x.date===date);
+  const totalQty=sum(sales,'qty');
+  const totalRev=sum(sales,'amount');
+  if(!sales.length){
+    return `<div class="card"><h3>Day-wise Sales Breakdown by Batch (${safe(date)})</h3><p class="muted">No sales recorded for this date yet.</p></div>`;
+  }
+  const map=new Map();
+  for(const s of sales){
+    const bId=s.batchId||'Legacy/FIFO';
+    const rate=Number(s.unitRate??(Number(s.qty)>0?Number(s.amount||0)/Number(s.qty):0));
+    const key=`${bId}||${rate.toFixed(2)}`;
+    const prev=map.get(key)||{batchId:bId,rate,qty:0,amount:0,spots:new Set()};
+    prev.qty+=Number(s.qty||0);
+    prev.amount+=Number(s.amount||0);
+    if(s.spot)prev.spots.add(s.spot);
+    map.set(key,prev);
+  }
+  const rows=[...map.values()].map(r=>{
+    const uc=r.batchId==='Legacy/FIFO'?0:batchCost(r.batchId);
+    const totalCost=r.qty*uc;
+    const profit=r.amount-totalCost;
+    return [
+      safe(r.batchId),
+      [...r.spots].join(', ')||'—',
+      `<b>${r.qty}</b>`,
+      money(r.rate),
+      money(r.amount),
+      r.batchId==='Legacy/FIFO'?'—':money(uc),
+      r.batchId==='Legacy/FIFO'?'—':money(profit)
+    ];
+  });
+  return `<div class="card">
+    <h3>Day-wise Sales Breakdown by Batch (${safe(date)})</h3>
+    <p>Total Sold Today: <b>${totalQty} coconuts</b> · Total Sales Revenue: <b>${money(totalRev)}</b></p>
+    ${table(rows,['Batch','Spot(s)','Qty Sold','Selling Rate (₹/pc)','Sales Amount (₹)','Purchase Cost (₹/pc)','Gross Profit (₹)'])}
+  </div>`;
+}
+
+// Separate Batch Ledger view: shows each purchase batch with today's sales, all-time sales, and remaining stock carried forward
+function batchLedgerHtml(refDate){
+  if(!db.purchases.length){
+    return `<div class="card"><h3>Batch-wise Purchase & Sales Ledger</h3><p class="muted">No purchases recorded yet.</p></div>`;
+  }
+  const cards=db.purchases.map((p,i)=>{
+    const bId=p.batchId||`Batch ${i+1} - ${p.date||''}`;
+    const pQty=Number(p.qty||0);
+    const pCost=Number(p.cost||0);
+    const pTrans=Number(p.transport||0);
+    const unitCost=pQty>0?(pCost+pTrans)/pQty:0;
+
+    const allSales=db.sales.filter(x=>x.batchId===bId);
+    const todaySales=allSales.filter(x=>x.date===refDate);
+    const otherSales=allSales.filter(x=>x.date!==refDate);
+    const allWaste=db.wastage.filter(x=>x.batchId===bId);
+    const allFamily=db.familyDistributions.filter(x=>x.batchId===bId);
+
+    const soldTodayQty=sum(todaySales,'qty');
+    const soldTodayAmt=sum(todaySales,'amount');
+    const soldTotalQty=sum(allSales,'qty');
+    const soldTotalAmt=sum(allSales,'amount');
+    const wasteQty=sum(allWaste,'qty');
+    const familyQty=sum(allFamily,'qty');
+    const remainingQty=Math.max(0,pQty-soldTotalQty-wasteQty-familyQty);
+    const remainingVal=remainingQty*unitCost;
+
+    // Spot-wise remaining inside this batch
+    const spotRem=['Spot 1','Spot 2','Spot 3','Central'].map(sp=>{
+      const r=batchRows(sp==='Central'?null:sp).find(x=>x.batchId===bId);
+      return `${sp}: <b>${r?r.qty:0}</b>`;
+    }).join(' · ');
+
+    const salesHistoryRows=allSales.sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(s=>{
+      const rate=Number(s.unitRate??(Number(s.qty)>0?Number(s.amount||0)/Number(s.qty):0));
+      return [
+        safe(s.date)+(s.date===refDate?' <span class="muted">(selected day)</span>':''),
+        safe(s.spot||'—'),
+        `<b>${s.qty}</b>`,
+        money(rate),
+        money(s.amount),
+        safe(s.saleType||'normal')
+      ];
+    });
+
+    return `<div class="card">
+      <h3>${safe(bId)} ${p.supplier?`— <span class="muted">${safe(p.supplier)}</span>`:''}</h3>
+      <div class="grid4">
+        <div class="spot"><div class="muted">Purchased Qty</div><div class="big">${pQty}</div><small class="muted">Landed cost: ${money(unitCost)}/pc</small></div>
+        <div class="spot"><div class="muted">Sold on ${safe(refDate)}</div><div class="big">${soldTodayQty}</div><small>${soldTodayQty>0?`Revenue: <b>${money(soldTodayAmt)}</b>`:'No sale on this day'}</small></div>
+        <div class="spot"><div class="muted">Total Sold (All Days)</div><div class="big">${soldTotalQty}</div><small>Revenue: <b>${money(soldTotalAmt)}</b></small></div>
+        <div class="spot"><div class="muted">Remaining for Tomorrow</div><div class="big">${remainingQty}</div><small>Value at cost: <b>${money(remainingVal)}</b></small></div>
+      </div>
+      <p class="muted" style="margin:6px 0">Spot-wise Remaining in this Batch → ${spotRem} ${wasteQty?`· Wastage: ${wasteQty}`:''} ${familyQty?`· Family: ${familyQty}`:''}</p>
+      ${otherSales.length||todaySales.length?`<h4>Date-wise Sales from ${safe(bId)}</h4>${table(salesHistoryRows,['Sale Date','Spot','Qty Sold','Rate (₹/pc)','Amount (₹)','Type'])}`:'<p class="muted">No sales recorded from this batch yet.</p>'}
+    </div>`;
+  }).reverse().join('');
+
+  return `<div class="card">
+    <h3>Batch-wise Purchase & Sales Ledger</h3>
+    <p class="muted">Shows each purchase batch separately: how many were purchased, sold on the selected date (with ₹ rate &amp; amount), sold on other dates, and remaining coconuts carried forward for tomorrow at that batch's landed cost.</p>
+    ${dateFilter('batchLedgerDate')}
+  </div>${cards}`;
 }
 
 function profitFor(month){
@@ -219,7 +370,7 @@ function profitFor(month){
 
 const specs={
   purchase:{bucket:'purchases',fields:[['date','Date','date'],['qty','Total Quantity','number'],['cost','Purchase cost (₹)','number'],['transport','Transport cost (₹)','number'],['spot1','Spot 1 Qty','number'],['spot2','Spot 2 Qty','number'],['spot3','Spot 3 Qty','number'],['cashPaid','Cash Payment (₹)','number'],['onlinePaid','Online Payment (₹)','number'],['supplier','Supplier','text']],label:'purchase'},
-  sale:{bucket:'sales',fields:[['date','Date','date'],['spot','Spot','select'],['qty','Quantity','number'],['amount','Sales amount (₹)','number']],label:'sale'},
+  sale:{bucket:'sales',fields:[['date','Date','date'],['spot','Spot','select'],['batchId','Batch','text'],['qty','Quantity','number'],['unitRate','Rate per coconut (₹)','number'],['amount','Sales amount (₹)','number']],label:'sale'},
   payment:{bucket:'payments',fields:[['date','Date','date'],['spot','Account / spot','select'],['mode','Mode','select'],['amount','Amount (₹)','number'],['note','Note','text']],label:'payment'},
   expense:{bucket:'expenses',fields:[['date','Date','date'],['category','Category','select'],['description','Description','text'],['cashAmount','Cash Amount (₹)','number'],['onlineAmount','Online Amount (₹)','number']],label:'expense'},
   wastage:{bucket:'wastage',fields:[['date','Date','date'],['spot','Spot / Central','select'],['qty','Wasted coconuts','number'],['reason','Reason','text']],label:'wastage'},
@@ -258,6 +409,24 @@ function history(type,dateId,cols,heads){
   return rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr>${cols(o.x).map(v=>`<td>${v??'—'}</td>`).join('')}<td>${actionButtons(type,o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No records for this date.</p>';
 }
 
+function batchStockOverviewHtml(){
+  const locs=['Spot 1','Spot 2','Spot 3','Central'];
+  return locs.map(loc=>{
+    const spArg = loc==='Central'?null:loc;
+    const rows = batchRows(spArg);
+    const remainingTotal = rows.reduce((a,b)=>a+b.qty,0);
+    return `<div class="spot">
+      <b>${loc} — Remaining Total: ${remainingTotal} coconuts</b>
+      ${rows.length ? `<div class="scroll" style="margin-top:6px"><table><thead><tr><th>Batch</th><th>Sold / Used</th><th>Remaining Left</th>${isPartner()?'<th>Cost/Coconut</th>':''}</tr></thead><tbody>${
+        rows.map(b=>{
+          const used = Math.max(0, b.allocatedQty - b.qty);
+          return `<tr><td>${safe(b.batchId)}</td><td>${used}</td><td><b>${b.qty}</b></td>${isPartner()?`<td>${money(b.unitCost)}</td>`:''}</tr>`;
+        }).join('')
+      }</tbody></table></div>` : '<div class="muted" style="margin-top:4px">No batch stock allocated.</div>'}
+    </div>`;
+  }).join('');
+}
+
 function render(){
   const todayStr = new Date().toLocaleDateString('en-CA');
   const thisMonth = selectedDate.slice(0,7);
@@ -290,6 +459,7 @@ function render(){
   const allTabs = [
     ['dashboard','Dashboard',true],
     ['purchase','Purchase',isPartner()],
+    ['batches','Batch Ledger',isPartner()],
     ['sales','Sales',true],
     ['payments','Payments',isPartner()],
     ['stock','Stock & Wastage',true],
@@ -338,7 +508,9 @@ function render(){
   /* ---- 2. PURCHASE ---- */
   if(current==='purchase'){
     const mPurch = monthRecords('purchases', thisMonth);
+    const nextBatchLabel = `Batch ${db.purchases.length+1} - ${selectedDate}`;
     h=`<div class="card"><h3>Record Purchase – नारळ खरेदी (Single Daily Entry)</h3>
+      <p class="muted">New batch will be named: <b id="previewBatchName">${safe(nextBatchLabel)}</b></p>
       <form id="purchase">
         <div class="grid">
           ${field('Date','date','date',selectedDate)}
@@ -364,6 +536,7 @@ function render(){
         <button class="save">Save Purchase</button>
       </form>
     </div>
+    ${dailySalesByBatchHtml(selectedDate)}
     <div class="card"><h3>Monthly Purchase Summary (${thisMonth})</h3>
       <p>Monthly Purchase Qty: <b>${sum(mPurch,'qty')} coconuts</b> · Monthly Purchase Cost: <b>${money(sum(mPurch,'cost'))}</b></p>
     </div>
@@ -371,38 +544,53 @@ function render(){
       ${history('purchase','purchaseDate',x=>{
         const d=getPurchaseDist(x);
         const payCash=Number(x.cashPaid||0), payOnline=Number(x.onlinePaid||0);
-        return [safe(x.date),safe(x.batchId||'Legacy'),x.qty,money(x.cost),money((Number(x.cost||0)+Number(x.transport||0))/Math.max(1,Number(x.qty||0))),x.transport===undefined?'<b>Missing</b>':money(x.transport),`S1:${d.s1} S2:${d.s2} S3:${d.s3} C:${d.central}`,`Cash:${money(payCash)}<br>Online:${money(payOnline)}<br><b>Total:${money(payCash+payOnline)}</b>`,safe(x.supplier||'—')];
-      },['Date','Batch ID','Qty','Purchase Cost','Landed Cost/Coconut','Transport','Distribution','Payment','Supplier'])}
+        return [safe(x.date),safe(x.batchId||'—'),x.qty,money(x.cost),money((Number(x.cost||0)+Number(x.transport||0))/Math.max(1,Number(x.qty||0))),x.transport===undefined?'<b>Missing</b>':money(x.transport),`S1:${d.s1} S2:${d.s2} S3:${d.s3} C:${d.central}`,`Cash:${money(payCash)}<br>Online:${money(payOnline)}<br><b>Total:${money(payCash+payOnline)}</b>`,safe(x.supplier||'—')];
+      },['Date','Batch','Qty','Purchase Cost','Landed Cost/Coconut','Transport','Distribution','Payment','Supplier'])}
     </div>`;
+  }
+
+  /* ---- 2B. BATCH LEDGER (Separate Section) ---- */
+  if(current==='batches'){
+    h=batchLedgerHtml(selectedDate);
   }
 
   /* ---- 3. SALES ---- */
   if(current==='sales'){
     const mSales = monthRecords('sales', thisMonth);
-    h=`<div class="card"><h3>Record Spot-wise Sales</h3>
-      <p class="muted">No daily purchase is required. You can sell remaining stock from previous days.</p>
+    const initBatches = availableBatches('Spot 1', selectedDate);
+    h=`<div class="card"><h3>Record Spot-wise Sales (Enter Each Batch Separately)</h3>
+      <p class="muted">Example: For a 500 sale at Spot 1 (400 from an earlier batch + 100 from today's batch), save 400 under the earlier batch and then save 100 under today's batch—or use <b>Save &amp; Add Another Batch Line</b>.</p>
       <form id="sale">
         <div class="grid">
           <label class="field">Spot<select name="spot" id="saleSpot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>
           ${field('Sales Date','date','date',selectedDate)}
-          <label class="field">Purchase Batch<select name="batchId" id="saleBatch" required>${availableBatches('Spot 1',selectedDate).map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.qty} available · Cost ${money(b.unitCost)}/coconut</option>`).join('')}</select></label>
-          ${field('Sold Quantity','qty')}
+          <label class="field">Purchase Batch<select name="batchId" id="saleBatch" required>${initBatches.map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.qty} left${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</option>`).join('')||'<option value="">No batch stock available</option>'}</select></label>
+          ${field('Sold Quantity (from this batch)','qty')}
           <label class="field">Sale Type<select name="saleType"><option value="normal">Normal sale</option><option value="discounted">Discounted sale</option></select></label>
           ${isPartner()?field('Actual Selling Rate per Coconut (₹)','unitRate','number','0'):''}
           ${isPartner()?'<div class="spot"><div class="muted">Calculated sales amount</div><div class="big" id="saleAmountPreview">₹0</div></div>':''}
         </div>
-        <p class="muted">Select the batch actually sold. Its original purchase cost will be used for profit, even when the sale happens on a later date.</p>
-        <button class="save">Save Sales</button>
+        <div class="actions">
+          <button class="save" type="submit">Save Sales</button>
+          <button type="button" id="saveAndSplit">Save &amp; Add Another Batch Line (Same Spot &amp; Date)</button>
+        </div>
       </form>
     </div>
+
+    <div class="card"><h3>Remaining Batch Stock Across Spot 1, Spot 2, Spot 3 &amp; Central</h3>
+      <p class="muted">Shows what was sold/used and how many coconuts remain in each batch for upcoming sales (e.g., tomorrow).</p>
+      <div class="grid">${batchStockOverviewHtml()}</div>
+    </div>
+
     <div class="card"><h3>Sales Reports (Daily & Monthly)</h3>
-      <p>Daily Qty: <b>${sum(db.sales.filter(x=>x.date===selectedDate),'qty')}</b> ${isPartner()?`· Daily Amount: <b>${money(sum(db.sales.filter(x=>x.date===selectedDate),'amount'))}</b>`:''}</p>
+      <p>Daily Qty (${selectedDate}): <b>${sum(db.sales.filter(x=>x.date===selectedDate),'qty')}</b> ${isPartner()?`· Daily Amount: <b>${money(sum(db.sales.filter(x=>x.date===selectedDate),'amount'))}</b>`:''}</p>
       <p>Monthly Qty (${thisMonth}): <b>${sum(mSales,'qty')}</b> ${isPartner()?`· Monthly Amount: <b>${money(sum(mSales,'amount'))}</b>`:''}</p>
       ${table(['Spot 1','Spot 2','Spot 3'].map(s=>{
         const ms=mSales.filter(x=>x.spot===s);
         return isPartner()?[s,sum(ms,'qty'),money(sum(ms,'amount')),getSpotStock(s)]:[s,sum(ms,'qty'),getSpotStock(s)];
       }),isPartner()?['Spot','Monthly Qty','Monthly Amount','Remaining Stock']:['Spot','Monthly Qty','Remaining Stock'])}
     </div>
+
     <div class="card"><h3>Sales Date-wise History</h3>${dateFilter('salesDate')}
       ${history('sale','salesDate',x=>isPartner()?[safe(x.date),safe(x.spot),safe(x.batchId||'Legacy/FIFO'),x.qty,safe(x.saleType||'normal'),money(x.unitRate??(Number(x.qty)?Number(x.amount||0)/Number(x.qty):0)),money(x.amount)]:[safe(x.date),safe(x.spot),safe(x.batchId||'Legacy/FIFO'),x.qty],isPartner()?['Date','Spot','Batch','Qty','Type','Rate/Coconut','Amount']:['Date','Spot','Batch','Qty'])}
     </div>`;
@@ -446,6 +634,8 @@ function render(){
         <div class="spot"><b>Spot 3</b><div class="big">${getSpotStock('Spot 3')}</div></div>
       </div>
       <div class="status good"><b>Total Combined Stock (Central + Spot 1 + Spot 2 + Spot 3):</b> ${availableStock()} coconuts</div>
+      <h4>Batch-wise Remaining Stock Across All Spots</h4>
+      <div class="grid">${batchStockOverviewHtml()}</div>
     </div>`;
     if(isPartner()){
       h+=`<div class="card"><h3>Set Monthly Opening Stock</h3>
@@ -477,7 +667,7 @@ function render(){
       <form id="familyDistribution"><div class="grid">
         ${field('Date','familyDate','date',selectedDate)}
         <label class="field">Location<select name="spot" id="familySpot"><option>Central</option><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>
-        <label class="field">Purchase Batch<select name="batchId" id="familyBatch"><option value="">Select batch</option>${['Central','Spot 1','Spot 2','Spot 3'].flatMap(sp=>availableBatches(sp,selectedDate).map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${sp} · ${b.qty} available</option>`)).join('')}</select></label>
+        <label class="field">Purchase Batch<select name="batchId" id="familyBatch"><option value="">Select batch</option>${['Central','Spot 1','Spot 2','Spot 3'].flatMap(sp=>availableBatches(sp==='Central'?null:sp,selectedDate).map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${sp} · ${b.qty} available</option>`)).join('')}</select></label>
         ${field('Quantity given to family','familyQty')}
         ${field('Recipient / Note','familyNote','text','',false)}
       </div><button class="save">Save Family Distribution</button></form>
@@ -549,14 +739,13 @@ function render(){
         const aCnt = empRecs.filter(a=>a.status==='Absent').length;
         const hCnt = empRecs.filter(a=>a.status==='Half Day').length;
         const lCnt = empRecs.filter(a=>a.status==='Leave').length;
-        const row = [
+        return [
           `<button class="linkbtn" data-emp-detail="${safe(s.id)}">${safe(s.name)}</button>`,
           safe(s.spot||'—'),
           isPartner()?money(s.salary):'—',
           `${pCnt}/${totalWorking}`, `${aCnt}/${totalWorking}`, `${hCnt}/${totalWorking}`, `${lCnt}/${totalWorking}`,
           isPartner()?actionButtons('staff',i):'—'
         ];
-        return row;
       }),['Employee Name','Spot','Salary','Present','Absent','Half Day','Leave','Actions']):'<p class="muted">No employees added yet.</p>'}
     </div>`;
 
@@ -622,7 +811,7 @@ function render(){
 
       ${pr.missing.length?`<div class="status warn"><b>Final Profit is not available.</b><br>Complete these items first:<ul>${pr.missing.map(x=>`<li>${safe(x)}</li>`).join('')}</ul></div>`:`<div class="status good"><b>Final Profit: ${money(pr.profit)}</b></div>`}
       <label class="field"><input type="checkbox" id="completeMonth" ${pr.confirmed?'checked':''}> I confirm that all purchases, sales, transport, wastage, salaries and other expenses for this month have been entered and checked.</label>
-      <div class="actions"><button class="save" id="saveMonthComplete">Save Confirmation</button><button data-csv="all">Export Monthly CSV</button></div>
+      <div class="actions"><button class="save" id="saveMonthComplete">Save Confirmation</button><button id="excelMonthlyReport" type="button">Export All Reports to Excel</button></div>
     </div>`;
   }
 
@@ -630,14 +819,15 @@ function render(){
   if(current==='data'){
     h=`<div class="card"><h3>Data Backup & Restore</h3>
       <div class="actions">
-        <button class="save" id="backup">Download Full Backup (JSON)</button><button class="save" id="excelAll">Export All Reports to Excel</button>
+        <button class="save" id="backup">Download Full Backup (JSON)</button>
+        <button class="save" id="excelAll">Export All Reports to Excel (.xls)</button>
         <label class="field">Restore from JSON Backup<input id="restoreFile" type="file" accept=".json,application/json"></label>
       </div>
     </div>
-    <div class="card"><h3>CSV Export</h3>
+    <div class="card"><h3>Excel Export (Individual Sheets)</h3>
       <div class="actions">
-        <button class="save" data-csv="all">Export All Records (CSV)</button>
-        ${['purchases','sales','payments','expenses','attendance','wastage','familyDistributions','staff'].map(k=>`<button data-csv="${k}">Export ${k} CSV</button>`).join('')}
+        <button class="save" data-excel="all">Export All Records (Excel)</button>
+        ${['purchases','sales','payments','expenses','attendance','wastage','familyDistributions','staff'].map(k=>`<button data-excel="${k}">Export ${k} (Excel)</button>`).join('')}
       </div>
     </div>`;
   }
@@ -647,6 +837,9 @@ function render(){
   /* ---- LIVE FORM PREVIEWS ---- */
   if(current==='purchase'){
     const calcP=()=>{
+      const dt=document.getElementById('date')?.value||selectedDate;
+      const bn=document.getElementById('previewBatchName');
+      if(bn) bn.textContent = `Batch ${db.purchases.length+1} - ${dt}`;
       const q=Number(document.getElementById('qty')?.value||0);
       const s1=Number(document.getElementById('spot1')?.value||0);
       const s2=Number(document.getElementById('spot2')?.value||0);
@@ -660,13 +853,19 @@ function render(){
       const pt=document.getElementById('previewPayTotal');
       if(pt) pt.textContent = money(cp+op);
     };
-    ['qty','cost','transport','spot1','spot2','spot3','cashPaid','onlinePaid'].forEach(i=>{const el=document.getElementById(i);if(el)el.oninput=calcP});
+    ['date','qty','cost','transport','spot1','spot2','spot3','cashPaid','onlinePaid'].forEach(i=>{const el=document.getElementById(i);if(el)el.oninput=calcP});
   }
 
   if(current==='sales'){
-    const spotEl=document.getElementById('saleSpot'), batchEl=document.getElementById('saleBatch');
-    const refreshBatches=()=>{if(!spotEl||!batchEl)return;const list=availableBatches(spotEl.value,selectedDate);batchEl.innerHTML=list.map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.qty} available · Cost ${money(b.unitCost)}/coconut</option>`).join('')||'<option value="">No batch stock available</option>';};
-    if(spotEl)spotEl.onchange=refreshBatches;const saleDate=document.querySelector('#sale input[name="date"]');if(saleDate)saleDate.onchange=()=>{selectedDate=saleDate.value||selectedDate;refreshBatches()};
+    const spotEl=document.getElementById('saleSpot'), batchEl=document.getElementById('saleBatch'), saleDate=document.querySelector('#sale input[name="date"]');
+    const refreshBatches=()=>{
+      if(!spotEl||!batchEl)return;
+      const dVal=saleDate?.value||selectedDate;
+      const list=availableBatches(spotEl.value,dVal);
+      batchEl.innerHTML=list.map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.qty} left${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</option>`).join('')||'<option value="">No batch stock available</option>';
+    };
+    if(spotEl)spotEl.onchange=refreshBatches;
+    if(saleDate)saleDate.onchange=()=>{selectedDate=saleDate.value||selectedDate;refreshBatches()};
     const q=document.getElementById('qty'),r=document.getElementById('unitRate');
     const preview=()=>{const el=document.getElementById('saleAmountPreview');if(el)el.textContent=money(Number(q?.value||0)*Number(r?.value||0));};
     if(q)q.oninput=preview;if(r)r.oninput=preview;
@@ -678,21 +877,52 @@ function render(){
     const qty=+f.get('qty'), cost=+f.get('cost'), transport=+f.get('transport');
     const spot1=+f.get('spot1'), spot2=+f.get('spot2'), spot3=+f.get('spot3');
     const cashPaid=+f.get('cashPaid'), onlinePaid=+f.get('onlinePaid');
+    const dt=f.get('date');
     if(qty<=0||cost<0||transport<0)return alert('Enter valid quantity and costs.');
     if(spot1+spot2+spot3>qty)return alert('Total Spot Distribution cannot exceed Total Purchase Quantity.');
-    db.purchases.push({id:id(),batchId:'B-'+id(),date:f.get('date'),qty,cost,transport,unitCost:(cost+transport)/qty,spot1,spot2,spot3,cashPaid,onlinePaid,supplier:f.get('supplier')});
+    const batchLabel=`Batch ${db.purchases.length+1} - ${dt}`;
+    db.purchases.push({id:id(),batchId:batchLabel,date:dt,qty,cost,transport,unitCost:(cost+transport)/qty,spot1,spot2,spot3,cashPaid,onlinePaid,supplier:f.get('supplier')});
     persist();
   });
-  form('sale',f=>{
-    const spot=f.get('spot'), qty=+f.get('qty'), batchId=f.get('batchId'), unitRate=isPartner()?Number(f.get('unitRate')||0):0;
-    const batch=availableBatches(spot,f.get('date')).find(x=>x.batchId===batchId);
-    if(qty<=0||!batchId||!batch)return alert('Select a valid purchase batch and quantity.');
-    if(qty>batch.qty)return alert(`Not enough stock in batch ${batchId}. Available: ${batch.qty}`);
-    if(isPartner()&&unitRate<=0)return alert('Enter the actual selling rate per coconut.');
+
+  function saveSaleFromFormData(f, keepSplitContext=false){
+    const spot=f.get('spot'), qty=+f.get('qty'), batchId=f.get('batchId'), saleDate=f.get('date');
+    const unitRate=isPartner()?Number(f.get('unitRate')||0):0;
+    const batch=availableBatches(spot,saleDate).find(x=>x.batchId===batchId);
+    if(qty<=0||!batchId||!batch)throw new Error('Select a valid purchase batch and quantity.');
+    if(qty>batch.qty)throw new Error(`Not enough stock in ${batchId} for ${spot}. Available: ${batch.qty}`);
+    if(isPartner()&&unitRate<=0)throw new Error('Enter the actual selling rate per coconut.');
     const amount=isPartner()?qty*unitRate:0;
-    db.sales.push({id:id(),date:f.get('date'),spot,qty,amount,batchId,unitRate,saleType:f.get('saleType')||'normal'});
+    db.sales.push({id:id(),date:saleDate,spot,qty,amount,batchId,unitRate,saleType:f.get('saleType')||'normal'});
+    if(keepSplitContext){
+      selectedDate=saleDate;
+    }
     persist();
-  });
+    if(keepSplitContext){
+      const spEl=document.getElementById('saleSpot');
+      const dtEl=document.querySelector('#sale input[name="date"]');
+      if(spEl)spEl.value=spot;
+      if(dtEl)dtEl.value=saleDate;
+      const list=availableBatches(spot,saleDate);
+      const bEl=document.getElementById('saleBatch');
+      if(bEl){
+        bEl.innerHTML=list.map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.qty} left${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</option>`).join('')||'<option value="">No batch stock available</option>';
+      }
+      const qEl=document.getElementById('qty');
+      if(qEl){qEl.value='';qEl.focus()}
+      const prevEl=document.getElementById('saleAmountPreview');
+      if(prevEl)prevEl.textContent=money(0);
+    }
+  }
+
+  form('sale',f=>{saveSaleFromFormData(f,false)});
+  const splitBtn=document.getElementById('saveAndSplit');
+  if(splitBtn)splitBtn.onclick=()=>{
+    const fEl=document.getElementById('sale');
+    if(!fEl)return;
+    try{saveSaleFromFormData(new FormData(fEl),true)}catch(err){alert(err.message||'Could not save split line.')}
+  };
+
   form('payment',f=>{
     const date=f.get('paymentDate'), spot=f.get('spot'), note=f.get('note')||'', cash=Number(f.get('cashAmount')||0), online=Number(f.get('onlineAmount')||0);
     if(!date||cash+online<=0)return alert('Enter a valid date and positive payment amount.');
@@ -709,7 +939,7 @@ function render(){
   form('familyDistribution',f=>{
     const date=f.get('familyDate'),spot=f.get('spot'),batchId=f.get('batchId'),qty=Number(f.get('familyQty')||0),note=f.get('familyNote')||'';
     if(qty<=0||!batchId)return alert('Select a batch and enter a valid quantity.');
-    const batch=availableBatches(spot,date).find(x=>x.batchId===batchId);
+    const batch=availableBatches(spot==='Central'?null:spot,date).find(x=>x.batchId===batchId);
     if(!batch||qty>batch.qty)return alert(`Not enough stock in selected batch. Available: ${batch?.qty||0}`);
     db.familyDistributions.push({id:id(),date,spot,batchId,qty,note});persist();
   });
@@ -732,7 +962,7 @@ function render(){
     persist();
   });
 
-  ['purchaseDate','salesDate','paymentsDate','stockDate','expenseDate','attendanceDate'].forEach(fid=>{
+  ['purchaseDate','batchLedgerDate','salesDate','paymentsDate','stockDate','expenseDate','attendanceDate'].forEach(fid=>{
     const el=document.getElementById(fid);if(el)el.onchange=()=>{selectedDate=el.value||selectedDate;render()};
   });
   const saveAtt=document.getElementById('saveAttendance');
@@ -762,19 +992,75 @@ function render(){
   const rm=document.getElementById('reportMonth');if(rm)rm.onchange=()=>render();
   const cm=document.getElementById('saveMonthComplete');if(cm)cm.onclick=()=>{const m=document.getElementById('reportMonth').value;db.meta.monthlyComplete=db.meta.monthlyComplete||{};if(document.getElementById('completeMonth').checked)db.meta.monthlyComplete[m]=true;else delete db.meta.monthlyComplete[m];persist()};
   const excelAll=document.getElementById('excelAll');if(excelAll)excelAll.onclick=exportExcelWorkbook;
+  const excelMonthlyReport=document.getElementById('excelMonthlyReport');if(excelMonthlyReport)excelMonthlyReport.onclick=exportExcelWorkbook;
   const backup=document.getElementById('backup');if(backup)backup.onclick=()=>download('coconut-business-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(db,null,2),'application/json');
-  const restore=document.getElementById('restoreFile');if(restore)restore.onchange=async()=>{const file=restore.files[0];if(!file)return;try{const inc=JSON.parse(await file.text());if(!confirm('Replace all current records with this backup?'))return;db={...blank(),...inc};persist();alert('Backup restored.')}catch(e){alert('Invalid backup file.')}};
-  document.querySelectorAll('[data-csv]').forEach(b=>b.onclick=()=>exportCsv(b.dataset.csv));
+  const restore=document.getElementById('restoreFile');if(restore)restore.onchange=async()=>{const file=restore.files[0];if(!file)return;try{const inc=JSON.parse(await file.text());if(!confirm('Replace all current records with this backup?'))return;db={...blank(),...inc};normalizeBatchNames();persist();alert('Backup restored.')}catch(e){alert('Invalid backup file.')}};
+  document.querySelectorAll('[data-excel]').forEach(b=>b.onclick=()=>exportExcelSingle(b.dataset.excel));
 }
 
+function escXml(v){
+  return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+}
+function excelSheet(name,headers,rows){
+  return `<Worksheet ss:Name="${escXml(name)}"><Table><Row>${headers.map(h=>`<Cell><Data ss:Type="String">${escXml(h)}</Data></Cell>`).join('')}</Row>${rows.map(r=>`<Row>${r.map(v=>`<Cell><Data ss:Type="${typeof v==='number'&&Number.isFinite(v)?'Number':'String'}">${escXml(v)}</Data></Cell>`).join('')}</Row>`).join('')}</Table></Worksheet>`;
+}
+
+function exportExcelSingle(which){
+  if(which==='all'){exportExcelWorkbook();return;}
+  const defs={
+    purchases:{
+      sheet:'Purchases',
+      headers:['Date','Batch ID','Quantity','Purchase Cost','Transport','Spot 1','Spot 2','Spot 3','Cash Paid','Online Paid','Supplier'],
+      cols:['date','batchId','qty','cost','transport','spot1','spot2','spot3','cashPaid','onlinePaid','supplier']
+    },
+    sales:{
+      sheet:'Sales',
+      headers:['Date','Spot','Batch ID','Quantity','Sale Type','Selling Rate','Sales Amount'],
+      cols:['date','spot','batchId','qty','saleType','unitRate','amount']
+    },
+    payments:{
+      sheet:'Payments',
+      headers:['Date','Spot / Account','Mode','Note','Amount'],
+      cols:['date','spot','mode','note','amount']
+    },
+    expenses:{
+      sheet:'Expenses',
+      headers:['Date','Category','Description','Cash Amount','Online Amount','Total Amount'],
+      cols:['date','category','description','cashAmount','onlineAmount','amount']
+    },
+    attendance:{
+      sheet:'Attendance',
+      headers:['Date','Employee Name','Employee ID','Status'],
+      cols:['date','employeeName','employeeId','status']
+    },
+    wastage:{
+      sheet:'Wastage',
+      headers:['Date','Spot / Central','Quantity','Reason'],
+      cols:['date','spot','qty','reason']
+    },
+    familyDistributions:{
+      sheet:'Family Distributions',
+      headers:['Date','Spot / Central','Batch ID','Quantity','Note'],
+      cols:['date','spot','batchId','qty','note']
+    },
+    staff:{
+      sheet:'Staff',
+      headers:['Employee ID','Name','Monthly Salary','Assigned Spot'],
+      cols:['id','name','salary','spot']
+    }
+  };
+  const def=defs[which];
+  if(!def)return;
+  const rows=(db[which]||[]).map(x=>def.cols.map(k=>x[k]??''));
+  const xml=`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${excelSheet(def.sheet,def.headers,rows)}</Workbook>`;
+  download('coconut-business-'+which+'-'+new Date().toISOString().slice(0,10)+'.xls',xml,'application/vnd.ms-excel;charset=utf-8');
+}
 
 function exportExcelWorkbook(){
-  const escXml=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
-  const sheet=(name,headers,rows)=>`<Worksheet ss:Name="${escXml(name)}"><Table><Row>${headers.map(h=>`<Cell><Data ss:Type="String">${escXml(h)}</Data></Cell>`).join('')}</Row>${rows.map(r=>`<Row>${r.map(v=>`<Cell><Data ss:Type="${typeof v==='number'&&Number.isFinite(v)?'Number':'String'}">${escXml(v)}</Data></Cell>`).join('')}</Row>`).join('')}</Table></Worksheet>`;
   const purchases=db.purchases.map(p=>[p.date,p.batchId,p.supplier,p.qty,p.cost,p.transport,(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)),p.spot1,p.spot2,p.spot3]);
   const sales=db.sales.map(x=>[x.date,x.spot,x.batchId||'Legacy/FIFO',x.qty,x.saleType||'normal',x.unitRate??(Number(x.qty)?Number(x.amount||0)/Number(x.qty):0),x.amount]);
   const family=db.familyDistributions.map(x=>[x.date,x.spot,x.batchId,x.qty,x.note||'',Number(x.qty||0)*batchCost(x.batchId)]);
-  const stock=['Central','Spot 1','Spot 2','Spot 3'].flatMap(sp=>batchRows(sp).map(b=>[sp,b.batchId,b.date,b.qty,b.unitCost,b.qty*b.unitCost]));
+  const stock=['Central','Spot 1','Spot 2','Spot 3'].flatMap(sp=>batchRows(sp==='Central'?null:sp).map(b=>[sp,b.batchId,b.date,b.qty,b.unitCost,b.qty*b.unitCost]));
   const months=[...new Set([...db.purchases,...db.sales,...db.expenses].map(x=>(x.date||'').slice(0,7)).filter(Boolean))].sort();
   const daily=[...new Set([...db.purchases,...db.sales,...db.familyDistributions,...db.wastage].map(x=>x.date).filter(Boolean))].sort().map(d=>{const x=dailyBatchSummary(d);return [d,sum(db.purchases.filter(p=>p.date===d),'qty'),sum(db.purchases.filter(p=>p.date===d),'cost'),x.qty,x.revenue,x.cost,x.grossProfit,x.familyQty,x.wasteQty];});
   const monthly=months.map(m=>{const pr=profitFor(m);return [m,sum(monthRecords('purchases',m),'qty'),sum(monthRecords('purchases',m),'cost'),sum(monthRecords('sales',m),'qty'),sum(monthRecords('sales',m),'amount'),pr.costConsumed,pr.salary,pr.other,pr.profit,pr.missing.join('; ')];});
@@ -782,30 +1068,11 @@ function exportExcelWorkbook(){
   const expenses=db.expenses.map(x=>[x.date,x.category,x.description||'',x.cashAmount??x.amount??0,x.onlineAmount??0,Number(x.cashAmount??x.amount??0)+Number(x.onlineAmount??0)]);
   const waste=db.wastage.map(x=>[x.date,x.spot||'Central',x.batchId||'Legacy/FIFO',x.qty,x.reason||'']);
   const payments=db.payments.map(x=>[x.date,x.spot,x.mode,x.note||'',x.amount]);
-  const xml=`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet('Daily Summary',['Date','Purchased Qty','Purchase Cost','Sold Qty','Sales Revenue','Batch COGS','Batch Gross Profit','Family Qty','Wastage Qty'],daily)}${sheet('Purchase Register',['Date','Batch ID','Supplier','Quantity','Purchase Cost','Transport','Landed Cost/Coconut','Spot 1','Spot 2','Spot 3'],purchases)}${sheet('Sales Register',['Date','Spot','Batch ID','Quantity','Sale Type','Selling Rate/Coconut','Sales Amount'],sales)}${sheet('Batch-wise Stock',['Location','Batch ID','Purchase Date','Remaining Qty','Cost/Coconut','Remaining Stock Value'],stock)}${sheet('Family Distribution',['Date','Location','Batch ID','Quantity','Note','Cost Value'],family)}${sheet('Wastage Register',['Date','Location','Batch ID','Quantity','Reason'],waste)}${sheet('Spot-wise Stock',['Spot','Remaining Stock','Sold Qty','Family Qty','Wastage Qty'],spots)}${sheet('Expenses',['Date','Category','Description','Cash','Online','Total'],expenses)}${sheet('Payments',['Date','Account/Spot','Mode','Note','Amount'],payments)}${sheet('Monthly Profit',['Month','Purchase Qty','Purchase Cost','Sales Qty','Sales Revenue','COGS (existing monthly method)','Salary','Other Expenses','Estimated Profit','Review Notes'],monthly)}</Workbook>`;
+  const xml=`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${excelSheet('Daily Summary',['Date','Purchased Qty','Purchase Cost','Sold Qty','Sales Revenue','Batch COGS','Batch Gross Profit','Family Qty','Wastage Qty'],daily)}${excelSheet('Purchase Register',['Date','Batch','Supplier','Quantity','Purchase Cost','Transport','Landed Cost/Coconut','Spot 1','Spot 2','Spot 3'],purchases)}${excelSheet('Sales Register',['Date','Spot','Batch','Quantity','Sale Type','Selling Rate/Coconut','Sales Amount'],sales)}${excelSheet('Batch-wise Stock',['Location','Batch','Purchase Date','Remaining Qty','Cost/Coconut','Remaining Stock Value'],stock)}${excelSheet('Family Distribution',['Date','Location','Batch','Quantity','Note','Cost Value'],family)}${excelSheet('Wastage Register',['Date','Location','Batch','Quantity','Reason'],waste)}${excelSheet('Spot-wise Stock',['Spot','Remaining Stock','Sold Qty','Family Qty','Wastage Qty'],spots)}${excelSheet('Expenses',['Date','Category','Description','Cash','Online','Total'],expenses)}${excelSheet('Payments',['Date','Account/Spot','Mode','Note','Amount'],payments)}${excelSheet('Monthly Profit',['Month','Purchase Qty','Purchase Cost','Sales Qty','Sales Revenue','COGS (existing monthly method)','Salary','Other Expenses','Estimated Profit','Review Notes'],monthly)}</Workbook>`;
   download('coconut-business-reports-'+new Date().toISOString().slice(0,10)+'.xls',xml,'application/vnd.ms-excel;charset=utf-8');
 }
 
 function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
-function exportCsv(which){
-  const defs={
-    purchases:['date','qty','cost','transport','spot1','spot2','spot3','cashPaid','onlinePaid','supplier'],
-    sales:['date','spot','qty','amount'],
-    payments:['date','spot','mode','note','amount'],
-    expenses:['date','category','description','cashAmount','onlineAmount','amount'],
-    attendance:['date','employeeName','employeeId','status'],
-    wastage:['date','spot','qty','reason'],
-    familyDistributions:['date','spot','batchId','qty','note'],
-    staff:['id','name','salary','spot']
-  };
-  let rows=[];
-  const types=which==='all'?Object.keys(defs):[which];
-  for(const type of types){for(const x of db[type]||[])rows.push([type,...defs[type].map(k=>x[k]??'')])}
-  const headers=['Record type',...([...new Set(types.flatMap(t=>defs[t]||[]))])];
-  const body=rows.map(r=>{const obj={};(defs[r[0]]||[]).forEach((k,i)=>obj[k]=r[i+1]);return [r[0],...headers.slice(1).map(k=>obj[k]??'')]});
-  download('coconut-business-'+which+'.csv','\ufeff'+[headers,...body].map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv;charset=utf-8');
-}
 
 document.getElementById('roleSelect').onchange=e=>{role=e.target.value;render()};
 render();
