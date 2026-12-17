@@ -40,6 +40,10 @@ td,th{text-align:left;padding:8px 5px;border-bottom:1px solid #e4ece6;vertical-a
 .status{padding:10px;border-radius:8px;background:#e5f4e9;margin:8px 0;font-size:13px}
 .warn{background:#fff1df;border:1px solid #efd0a3}
 .good{background:#e5f4e9;border:1px solid #b9dfc4}
+.badge{display:inline-block;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;margin-left:6px}
+.badge-open{background:#e5f4e9;color:#176b4a}
+.badge-lock{background:#fff1df;color:#8a5300}
+.badge-closed{background:#e4ece6;color:#516359}
 .field input[type=checkbox]{display:inline;width:auto;margin-right:7px}
 @media(min-width:650px){.cards,.grid4{grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:repeat(3,1fr)}}
 </style>
@@ -101,7 +105,7 @@ function normalizeBatchNames(){
     }
     p.batchId=newName;
   });
-  for(const bucket of ['sales','wastage','familyDistributions']){
+  for(const bucket of ['sales','wastage','familyDistributions','stockAdjustments']){
     for(const rec of db[bucket]){
       if(rec.batchId && oldToNew.has(rec.batchId)){
         rec.batchId=oldToNew.get(rec.batchId);
@@ -146,15 +150,17 @@ function getSpotStock(spotName){
   const sold = sum(db.sales.filter(x=>x.spot===spotName), 'qty');
   const wasted = sum(db.wastage.filter(x=>x.spot===spotName), 'qty');
   const family = sum(db.familyDistributions.filter(x=>x.spot===spotName), 'qty');
-  return dist - sold - wasted - family;
+  const adjIn = sum(db.stockAdjustments.filter(x=>x.spot===spotName && x.direction==='in'), 'qty');
+  const adjOut = sum(db.stockAdjustments.filter(x=>x.spot===spotName && x.direction==='out'), 'qty');
+  return dist - sold - wasted - family + adjIn - adjOut;
 }
 function getCentralStock(){
   const bought = sum(db.purchases, 'qty');
   const distAll = sum(db.purchases,'spot1') + sum(db.purchases,'spot2') + sum(db.purchases,'spot3');
   const unassignedWastage = sum(db.wastage.filter(x=>!x.spot||x.spot==='Central'), 'qty');
   const familyCentral = sum(db.familyDistributions.filter(x=>!x.spot||x.spot==='Central'), 'qty');
-  const adjIn = sum(db.stockAdjustments.filter(x=>x.direction==='in'), 'qty');
-  const adjOut = sum(db.stockAdjustments.filter(x=>x.direction==='out'), 'qty');
+  const adjIn = sum(db.stockAdjustments.filter(x=>(!x.spot||x.spot==='Central') && x.direction==='in'), 'qty');
+  const adjOut = sum(db.stockAdjustments.filter(x=>(!x.spot||x.spot==='Central') && x.direction==='out'), 'qty');
   return bought - distAll - unassignedWastage - familyCentral + adjIn - adjOut;
 }
 function availableStock(){
@@ -201,6 +207,14 @@ function batchRows(spot, throughDate='9999-99-99'){
   for(const x of db.sales.filter(x=>(x.date||'')<=throughDate&&(!spot||x.spot===spot)))outs.push({...x,_kind:'sale'});
   for(const x of db.wastage.filter(x=>(x.date||'')<=throughDate&&(!spot||!x.spot||x.spot===spot)))outs.push({...x,_kind:'waste'});
   for(const x of db.familyDistributions.filter(x=>(x.date||'')<=throughDate&&(!spot||x.spot===spot)))outs.push({...x,_kind:'family'});
+  for(const x of db.stockAdjustments.filter(x=>(x.date||'')<=throughDate&&(!spot||x.spot===spot))){
+    if(x.direction==='in' && x.batchId){
+      const b=rows.find(r=>r.batchId===x.batchId);
+      if(b)b.qty+=Number(x.qty||0);
+    } else if(x.direction==='out'){
+      outs.push({...x,_kind:'adjust'});
+    }
+  }
   outs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
 
   for(const out of outs){
@@ -219,10 +233,39 @@ function batchRows(spot, throughDate='9999-99-99'){
   }
   return rows;
 }
-function availableBatches(spot,date=selectedDate){
-  const remaining=batchRows(spot,date).filter(b=>b.qty>0);
-  return remaining.length ? [remaining[0]] : [];
+
+/* ===== STRICT GLOBAL BATCH SEQUENCE LOGIC ===== */
+function getGlobalBatchStatus(batchId, throughDate='9999-99-99'){
+  const p = db.purchases.find(x=>x.batchId===batchId);
+  if(!p) return null;
+  const pQty = Number(p.qty||0);
+  const sold = sum(db.sales.filter(x=>x.batchId===batchId && (x.date||'')<=throughDate),'qty');
+  const wasted = sum(db.wastage.filter(x=>x.batchId===batchId && (x.date||'')<=throughDate),'qty');
+  const family = sum(db.familyDistributions.filter(x=>x.batchId===batchId && (x.date||'')<=throughDate),'qty');
+  const adjOut = sum(db.stockAdjustments.filter(x=>x.batchId===batchId && x.direction==='out' && (x.date||'')<=throughDate),'qty');
+  const adjIn = sum(db.stockAdjustments.filter(x=>x.batchId===batchId && x.direction==='in' && (x.date||'')<=throughDate),'qty');
+  const remaining = Math.max(0, pQty - sold - wasted - family - adjOut + adjIn);
+  return {batchId, pQty, sold, wasted, family, adjOut, adjIn, remaining, closed: remaining === 0};
 }
+
+function getActiveGlobalBatch(throughDate='9999-99-99'){
+  const eligible = db.purchases.filter(p=>(p.date||'')<=throughDate);
+  for(const p of eligible){
+    const st = getGlobalBatchStatus(p.batchId, throughDate);
+    if(st && st.remaining > 0) return st;
+  }
+  return null;
+}
+
+function availableBatches(spot, date=selectedDate){
+  const active = getActiveGlobalBatch(date);
+  if(!active) return [];
+  const spotMatch = batchRows(spot, date).find(b=>b.batchId===active.batchId);
+  if(!spotMatch || spotMatch.qty <= 0) return [];
+  return [spotMatch];
+}
+/* ============================================== */
+
 function batchCost(batchId){const p=db.purchases.find(x=>x.batchId===batchId);return p?(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)):0;}
 
 function dailyBatchSummary(date){
@@ -283,6 +326,7 @@ function batchLedgerHtml(refDate){
   if(!db.purchases.length){
     return `<div class="card"><h3>Batch-wise Purchase & Sales Ledger</h3><p class="muted">No purchases recorded yet.</p></div>`;
   }
+  const activeGlobal = getActiveGlobalBatch();
   const cards=db.purchases.map((p,i)=>{
     const bId=p.batchId||`Batch ${i+1} - ${p.date||''}`;
     const pQty=Number(p.qty||0);
@@ -290,21 +334,25 @@ function batchLedgerHtml(refDate){
     const pTrans=Number(p.transport||0);
     const unitCost=pQty>0?(pCost+pTrans)/pQty:0;
 
+    const st = getGlobalBatchStatus(bId);
     const allSales=db.sales.filter(x=>x.batchId===bId);
     const todaySales=allSales.filter(x=>x.date===refDate);
     const otherSales=allSales.filter(x=>x.date!==refDate);
-    const allWaste=db.wastage.filter(x=>x.batchId===bId);
-    const allFamily=db.familyDistributions.filter(x=>x.batchId===bId);
 
     const soldTodayQty=sum(todaySales,'qty');
     const soldTodayAmt=sum(todaySales,'amount');
-    const soldTotalQty=sum(allSales,'qty');
     const soldTotalAmt=sum(allSales,'amount');
-    const wasteQty=sum(allWaste,'qty');
-    const familyQty=sum(allFamily,'qty');
-    const remainingQty=Math.max(0,pQty-soldTotalQty-wasteQty-familyQty);
+    const remainingQty=st?st.remaining:0;
     const remainingVal=remainingQty*unitCost;
-    const statusBadge = remainingQty===0 ? ' <span class="muted">(Closed — 0 remaining)</span>' : '';
+
+    let statusBadge='';
+    if(remainingQty===0){
+      statusBadge='<span class="badge badge-closed">Closed (0 unaccounted)</span>';
+    } else if(activeGlobal && activeGlobal.batchId===bId){
+      statusBadge='<span class="badge badge-open">Active Batch (Unlocked)</span>';
+    } else {
+      statusBadge='<span class="badge badge-lock">Locked (Wait for prior batch)</span>';
+    }
 
     const spotRem=['Spot 1','Spot 2','Spot 3','Central'].map(sp=>{
       const r=batchRows(sp==='Central'?null:sp).find(x=>x.batchId===bId);
@@ -328,17 +376,17 @@ function batchLedgerHtml(refDate){
       <div class="grid4">
         <div class="spot"><div class="muted">Purchased Qty</div><div class="big">${pQty}</div><small class="muted">Landed cost: ${money(unitCost)}/pc</small></div>
         <div class="spot"><div class="muted">Sold on ${safe(refDate)}</div><div class="big">${soldTodayQty}</div><small>${soldTodayQty>0?`Revenue: <b>${money(soldTodayAmt)}</b>`:'No sale on this day'}</small></div>
-        <div class="spot"><div class="muted">Total Sold (All Days)</div><div class="big">${soldTotalQty}</div><small>Revenue: <b>${money(soldTotalAmt)}</b></small></div>
-        <div class="spot"><div class="muted">Remaining for Tomorrow</div><div class="big">${remainingQty}</div><small>Value at cost: <b>${money(remainingVal)}</b></small></div>
+        <div class="spot"><div class="muted">Total Sold (All Days)</div><div class="big">${st.sold}</div><small>Revenue: <b>${money(soldTotalAmt)}</b></small></div>
+        <div class="spot"><div class="muted">Unaccounted / Remaining</div><div class="big">${remainingQty}</div><small>Value at cost: <b>${money(remainingVal)}</b></small></div>
       </div>
-      <p class="muted" style="margin:6px 0">Spot-wise Remaining in this Batch → ${spotRem} ${wasteQty?`· Wastage: ${wasteQty}`:''} ${familyQty?`· Family: ${familyQty}`:''}</p>
+      <p class="muted" style="margin:6px 0">Spot-wise Remaining → ${spotRem} ${st.wasted?`· Wastage: ${st.wasted}`:''} ${st.family?`· Family: ${st.family}`:''} ${(st.adjOut||st.adjIn)?`· Adjustments: -${st.adjOut}/+${st.adjIn}`:''}</p>
       ${otherSales.length||todaySales.length?`<h4>Date-wise Sales from ${safe(bId)}</h4>${table(salesHistoryRows,['Sale Date','Spot','Qty Sold','Rate (₹/pc)','Amount (₹)','Type'])}`:'<p class="muted">No sales recorded from this batch yet.</p>'}
     </div>`;
   }).reverse().join('');
 
   return `<div class="card">
     <h3>Batch-wise Purchase & Sales Ledger</h3>
-    <p class="muted">Shows each purchase batch separately—including batches with 0 remaining stock that are hidden from the active Sales picker—along with daily sales, totals, and remaining stock.</p>
+    <p class="muted">Strict global FIFO sequence: a batch cannot close while even 1 coconut remains unaccounted for, and the next batch stays locked for all three spots until the active batch reaches 0.</p>
     ${dateFilter('batchLedgerDate')}
   </div>${cards}`;
 }
@@ -412,6 +460,7 @@ function history(type,dateId,cols,heads){
 
 function batchStockOverviewHtml(){
   const locs=['Spot 1','Spot 2','Spot 3','Central'];
+  const activeGlobal = getActiveGlobalBatch();
   return locs.map(loc=>{
     const spArg = loc==='Central'?null:loc;
     const rows = batchRows(spArg);
@@ -421,7 +470,9 @@ function batchStockOverviewHtml(){
       ${rows.length ? `<div class="scroll" style="margin-top:6px"><table><thead><tr><th>Batch</th><th>Sold / Used</th><th>Remaining Left</th>${isPartner()?'<th>Cost/Coconut</th>':''}</tr></thead><tbody>${
         rows.map(b=>{
           const used = Math.max(0, b.allocatedQty - b.qty);
-          return `<tr><td>${safe(b.batchId)}</td><td>${used}</td><td><b>${b.qty}</b>${b.qty===0?' <span class="muted">(Closed)</span>':''}</td>${isPartner()?`<td>${money(b.unitCost)}</td>`:''}</tr>`;
+          const gSt = getGlobalBatchStatus(b.batchId);
+          const tag = gSt && gSt.remaining===0 ? ' (Closed)' : (activeGlobal && activeGlobal.batchId===b.batchId ? ' (Active)' : ' (Locked)');
+          return `<tr><td>${safe(b.batchId)}</td><td>${used}</td><td><b>${b.qty}</b><span class="muted">${tag}</span></td>${isPartner()?`<td>${money(b.unitCost)}</td>`:''}</tr>`;
         }).join('')
       }</tbody></table></div>` : '<div class="muted" style="margin-top:4px">No batch stock allocated.</div>'}
     </div>`;
@@ -429,10 +480,18 @@ function batchStockOverviewHtml(){
 }
 
 function multiBatchRowsHtml(spot, dt){
-  const list=availableBatches(spot, dt);
-  if(!list.length) return '<p class="muted">No open batches with remaining coconuts for this spot and date.</p>';
+  const activeGlobal = getActiveGlobalBatch(dt);
+  if(!activeGlobal) return '<p class="muted">No open batches with remaining coconuts for this date.</p>';
+  const list = availableBatches(spot, dt);
+  if(!list.length){
+    const spotRem=['Central','Spot 1','Spot 2','Spot 3'].map(sp=>{
+      const r=batchRows(sp==='Central'?null:sp, dt).find(x=>x.batchId===activeGlobal.batchId);
+      return `${sp}: <b>${r?r.qty:0}</b>`;
+    }).join(' · ');
+    return `<div class="status warn"><b>${safe(activeGlobal.batchId)} is still active with ${activeGlobal.remaining} coconut(s) unaccounted for.</b><br>Remaining locations → ${spotRem}<br>Assign/transfer remaining stock from Central (in <b>Stock &amp; Wastage</b>) or finish accounting for ${safe(activeGlobal.batchId)} at all spots before the next batch unlocks.</div>`;
+  }
   return list.map((b,idx)=>`<div class="spot" data-multi-batch="${idx}">
-    <b>${safe(b.batchId)}</b> · <span class="muted">${b.qty} left (complete this batch before next batch unlocks)${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</span>
+    <b>${safe(b.batchId)}</b> <span class="badge badge-open">Active</span> · <span class="muted">${b.qty} left at ${safe(spot)} (${activeGlobal.remaining} total left across all spots)${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</span>
     <input type="hidden" name="batch_${idx}" value="${safe(b.batchId)}">
     <div class="grid">
       <label class="field">Sold Quantity (from this batch)<input name="qty_${idx}" class="multi-sale-qty" data-idx="${idx}" type="number" min="0" max="${b.qty}" step="any" value="0"></label>
@@ -490,7 +549,9 @@ function render(){
   let h='', p=document.getElementById('page');
 
   if(current==='dashboard'){
+    const activeGlobal = getActiveGlobalBatch();
     h=`<div class="card"><h3>Business Overview & Spot-wise Stock Remaining</h3>
+      ${activeGlobal?`<div class="status good"><b>Active Global Batch:</b> ${safe(activeGlobal.batchId)} · <b>${activeGlobal.remaining}</b> coconut(s) still unaccounted for. Next batch stays locked until this reaches 0.</div>`:''}
       <div class="grid4">
         <div class="spot"><b>Central Stock</b><div class="big">${getCentralStock()}</div><small class="muted">Unassigned coconuts</small></div>
         ${['Spot 1','Spot 2','Spot 3'].map(s=>{
@@ -567,8 +628,8 @@ function render(){
 
   if(current==='sales'){
     const mSales = monthRecords('sales', thisMonth);
-    h=`<div class="card"><h3>Record Spot-wise Sales (Sequential Batch Order)</h3>
-      <p class="muted">Choose <b>Spot</b> and <b>Sales Date</b>. Only the earliest batch with remaining coconuts is shown; finish its remaining coconuts before the next batch unlocks.</p>
+    h=`<div class="card"><h3>Record Spot-wise Sales (Strict Global Batch Sequence)</h3>
+      <p class="muted">Every coconut in the active batch must be accounted for across Spot 1, Spot 2, Spot 3, Central, wastage, family use, and stock adjustments before the next batch unlocks for any spot.</p>
       <form id="sale">
         <div class="grid">
           <label class="field">Spot<select name="spot" id="saleSpot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>
@@ -631,6 +692,8 @@ function render(){
   }
 
   if(current==='stock'){
+    const centralOpenBatches = batchRows(null).filter(b=>b.qty>0);
+    const allOpenBatches = db.purchases.map(p=>getGlobalBatchStatus(p.batchId)).filter(st=>st && st.remaining>0);
     h=`<div class="card"><h3>Stock Remaining – Central & Spot-wise</h3>
       <div class="grid4">
         <div class="spot"><b>Central Stock</b><div class="big">${getCentralStock()}</div></div>
@@ -642,6 +705,30 @@ function render(){
       <h4>Batch-wise Remaining Stock Across All Spots</h4>
       <div class="grid">${batchStockOverviewHtml()}</div>
     </div>`;
+
+    h+=`<div class="card"><h3>Assign / Transfer Remaining Batch Stock to Spots</h3>
+      <p class="muted">Move remaining unassigned Central stock from a batch to Spot 1, Spot 2, or Spot 3 (all at one spot or divided across spots) so every coconut can be sold and closed.</p>
+      ${centralOpenBatches.length?`<form id="transferBatch"><div class="grid">
+        <label class="field">Batch (Central stock available)<select name="batchId">${centralOpenBatches.map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.qty} in Central</option>`).join('')}</select></label>
+        ${field('Add to Spot 1','tSpot1','number','0')}
+        ${field('Add to Spot 2','tSpot2','number','0')}
+        ${field('Add to Spot 3','tSpot3','number','0')}
+      </div><button class="save">Assign Stock to Spots</button></form>`:'<p class="muted">No remaining Central stock to assign.</p>'}
+    </div>`;
+
+    h+=`<div class="card"><h3>Record Batch Stock Adjustment</h3>
+      <p class="muted">Record other stock adjustments (e.g., damaged/missing/found/reconciliation) tied to a batch so no coconut stays unaccounted for.</p>
+      <form id="stockAdjustment"><div class="grid">
+        ${field('Date','adjDate','date',selectedDate)}
+        <label class="field">Location<select name="spot"><option>Central</option><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>
+        <label class="field">Batch<select name="batchId">${allOpenBatches.map(b=>`<option value="${safe(b.batchId)}">${safe(b.batchId)} · ${b.remaining} left</option>`).join('')}</select></label>
+        <label class="field">Direction<select name="direction"><option value="out">Deduct (Stock Out)</option><option value="in">Add (Stock In)</option></select></label>
+        ${field('Quantity','adjQty')}
+        ${field('Reason / Note','adjReason','text','',false)}
+      </div><button class="save">Save Stock Adjustment</button></form>
+      ${db.stockAdjustments.length?`<h4>Recent Stock Adjustments</h4>${table(db.stockAdjustments.slice().reverse().map(a=>[safe(a.date),safe(a.spot),safe(a.batchId||'—'),a.direction==='in'?'+IN':'-OUT',a.qty,safe(a.reason||'—')]),['Date','Location','Batch','Type','Qty','Reason'])}`:''}
+    </div>`;
+
     if(isPartner()){
       h+=`<div class="card"><h3>Set Monthly Opening Stock</h3>
         <form id="opening">
@@ -831,7 +918,7 @@ function render(){
     <div class="card"><h3>CSV Export</h3>
       <div class="actions">
         <button class="save" data-csv="all">Export All Records (CSV)</button>
-        ${['purchases','sales','payments','expenses','attendance','wastage','familyDistributions','staff'].map(k=>`<button data-csv="${k}">Export ${k} CSV</button>`).join('')}
+        ${['purchases','sales','payments','expenses','attendance','wastage','familyDistributions','stockAdjustments','staff'].map(k=>`<button data-csv="${k}">Export ${k} CSV</button>`).join('')}
       </div>
     </div>`;
   }
@@ -946,6 +1033,34 @@ function render(){
     persist();
   });
 
+  form('transferBatch',f=>{
+    const batchId=f.get('batchId');
+    const t1=Number(f.get('tSpot1')||0), t2=Number(f.get('tSpot2')||0), t3=Number(f.get('tSpot3')||0);
+    const total=t1+t2+t3;
+    if(total<=0)return alert('Enter a quantity greater than 0 for at least one spot.');
+    const centralBatch=batchRows(null).find(b=>b.batchId===batchId);
+    if(!centralBatch || total>centralBatch.qty){
+      return alert(`Cannot assign ${total}. Only ${centralBatch?centralBatch.qty:0} coconuts remain in Central for ${batchId}.`);
+    }
+    const p=db.purchases.find(x=>x.batchId===batchId);
+    if(!p)return;
+    p.spot1=Number(p.spot1||0)+t1;
+    p.spot2=Number(p.spot2||0)+t2;
+    p.spot3=Number(p.spot3||0)+t3;
+    persist();
+  });
+
+  form('stockAdjustment',f=>{
+    const date=f.get('adjDate'), spot=f.get('spot'), batchId=f.get('batchId'), direction=f.get('direction'), qty=Number(f.get('adjQty')||0), reason=f.get('adjReason')||'';
+    if(!batchId||qty<=0)return alert('Select a batch and enter a valid quantity.');
+    if(direction==='out'){
+      const b=batchRows(spot==='Central'?null:spot,date).find(x=>x.batchId===batchId);
+      if(!b||qty>b.qty)return alert(`Not enough stock in ${batchId} at ${spot}. Available: ${b?.qty||0}`);
+    }
+    db.stockAdjustments.push({id:id(),date,spot,batchId,direction,qty,reason});
+    persist();
+  });
+
   form('payment',f=>{
     const date=f.get('paymentDate'), spot=f.get('spot'), note=f.get('note')||'', cash=Number(f.get('cashAmount')||0), online=Number(f.get('onlineAmount')||0);
     if(!date||cash+online<=0)return alert('Enter a valid date and positive payment amount.');
@@ -1053,6 +1168,7 @@ function exportCsv(which){
     attendance:['date','employeeName','employeeId','status'],
     wastage:['date','spot','batchId','qty','reason'],
     familyDistributions:['date','spot','batchId','qty','note'],
+    stockAdjustments:['date','spot','batchId','direction','qty','reason'],
     staff:['id','name','salary','spot']
   };
   let rows=[];
