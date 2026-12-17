@@ -1060,11 +1060,18 @@ function exportCsv(which){
   for(const type of types){for(const x of db[type]||[])rows.push([type,...defs[type].map(k=>x[k]??'')])}
   const headers=['Record type',...([...new Set(types.flatMap(t=>defs[t]||[]))])];
   const body=rows.map(r=>{const obj={};(defs[r[0]]||[]).forEach((k,i)=>obj[k]=r[i+1]);return [r[0],...headers.slice(1).map(k=>obj[k]??'')]});
-  download('coconut-business-'+which+'.csv','﻿'+[headers,...body].map(r=>r.map(csvCell).join(',')).join('
-'),'text/csv;charset=utf-8');
+    download(
+    'coconut-business-'+which+'.csv',
+    '\ufeff'+[headers,...body].map(r=>r.map(csvCell).join(',')).join(String.fromCharCode(10)),
+    'text/csv;charset=utf-8'
+  );
 }
 
-document.getElementById('roleSelect').onchange=e=>{role=e.target.value;render()};
+document.getElementById('roleSelect').onchange=e=>{
+  role=e.target.value;
+  render();
+};
+
 render();
 </script>
 </body>
