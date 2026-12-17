@@ -479,6 +479,28 @@ function batchStockOverviewHtml(){
   }).join('');
 }
 
+function activeBatchQuickAllocateHtml(dt){
+  const activeGlobal = getActiveGlobalBatch(dt);
+  if(!activeGlobal) return '';
+  const centralRow = batchRows(null, dt).find(b=>b.batchId===activeGlobal.batchId);
+  const centralQty = centralRow ? centralRow.qty : 0;
+  if(centralQty <= 0) return '';
+  return `<div class="card" style="border:2px solid #176b4a;background:#f4fbf6">
+    <h3>Assign Remaining Active Batch Stock to Spots</h3>
+    <p class="muted"><b>${safe(activeGlobal.batchId)}</b> has <b>${centralQty}</b> unassigned coconut(s) in Central (<b>${activeGlobal.remaining}</b> total unaccounted across all spots). Assign them to Spot 1, Spot 2, or Spot 3 so you can sell them and unlock the next batch. No coconut can be assigned to two spots simultaneously.</p>
+    <form id="quickAssignBatch">
+      <input type="hidden" name="batchId" value="${safe(activeGlobal.batchId)}">
+      <div class="grid4">
+        <label class="field">Spot 1<input name="qSpot1" class="quick-assign-inp" type="number" min="0" max="${centralQty}" step="any" value="0"></label>
+        <label class="field">Spot 2<input name="qSpot2" class="quick-assign-inp" type="number" min="0" max="${centralQty}" step="any" value="0"></label>
+        <label class="field">Spot 3<input name="qSpot3" class="quick-assign-inp" type="number" min="0" max="${centralQty}" step="any" value="0"></label>
+        <div class="spot" style="margin:0"><div class="muted">Left in Central After</div><div class="big" id="quickAssignLeft">${centralQty}</div></div>
+      </div>
+      <button class="save" type="submit">Assign to Selected Spot(s)</button>
+    </form>
+  </div>`;
+}
+
 function multiBatchRowsHtml(spot, dt){
   const activeGlobal = getActiveGlobalBatch(dt);
   if(!activeGlobal) return '<p class="muted">No open batches with remaining coconuts for this date.</p>';
@@ -488,10 +510,10 @@ function multiBatchRowsHtml(spot, dt){
       const r=batchRows(sp==='Central'?null:sp, dt).find(x=>x.batchId===activeGlobal.batchId);
       return `${sp}: <b>${r?r.qty:0}</b>`;
     }).join(' · ');
-    return `<div class="status warn"><b>${safe(activeGlobal.batchId)} is still active with ${activeGlobal.remaining} coconut(s) unaccounted for.</b><br>Remaining locations → ${spotRem}<br>Assign/transfer remaining stock from Central (in <b>Stock &amp; Wastage</b>) or finish accounting for ${safe(activeGlobal.batchId)} at all spots before the next batch unlocks.</div>`;
+    return `<div class="status warn"><b>${safe(activeGlobal.batchId)} is still active with ${activeGlobal.remaining} coconut(s) unaccounted for.</b><br>Remaining locations → ${spotRem}<br>Use the <b>Assign Remaining Active Batch Stock to Spots</b> box above (if stock is in Central) or finish selling at the other spot(s) before the next batch unlocks.</div>`;
   }
   return list.map((b,idx)=>`<div class="spot" data-multi-batch="${idx}">
-    <b>${safe(b.batchId)}</b> <span class="badge badge-open">Active</span> · <span class="muted">${b.qty} left at ${safe(spot)} (${activeGlobal.remaining} total left across all spots)${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</span>
+    <b>${safe(b.batchId)}</b> <span class="badge badge-open">Active</span> · <span class="muted">${b.qty} available at ${safe(spot)} (${activeGlobal.remaining} total left across all spots)${isPartner()?` · Cost ${money(b.unitCost)}/pc`:''}</span>
     <input type="hidden" name="batch_${idx}" value="${safe(b.batchId)}">
     <div class="grid">
       <label class="field">Sold Quantity (from this batch)<input name="qty_${idx}" class="multi-sale-qty" data-idx="${idx}" type="number" min="0" max="${b.qty}" step="any" value="0"></label>
@@ -628,7 +650,10 @@ function render(){
 
   if(current==='sales'){
     const mSales = monthRecords('sales', thisMonth);
-    h=`<div class="card"><h3>Record Spot-wise Sales (Strict Global Batch Sequence)</h3>
+    const activeGlobal = getActiveGlobalBatch(selectedDate);
+    h=`${activeGlobal?`<div class="status good"><b>Active Batch: ${safe(activeGlobal.batchId)}</b> — <b>${activeGlobal.remaining} available</b> (unaccounted across all spots). Subsequent batches remain locked until this reaches 0.</div>`:'<div class="status warn"><b>No active batch with remaining stock.</b> Record a purchase to start a new batch.</div>'}
+    ${activeBatchQuickAllocateHtml(selectedDate)}
+    <div class="card"><h3>Record Spot-wise Sales (Strict Global Batch Sequence)</h3>
       <p class="muted">Every coconut in the active batch must be accounted for across Spot 1, Spot 2, Spot 3, Central, wastage, family use, and stock adjustments before the next batch unlocks for any spot.</p>
       <form id="sale">
         <div class="grid">
@@ -951,6 +976,18 @@ function render(){
     const saleDate=document.querySelector('#sale input[name="date"]');
     const container=document.getElementById('multiBatchContainer');
 
+    const qInps=document.querySelectorAll('.quick-assign-inp');
+    const qLeft=document.getElementById('quickAssignLeft');
+    if(qInps.length && qLeft){
+      const baseCentral=Number(qLeft.textContent||0);
+      const recalcQ=()=>{
+        const used=[...qInps].reduce((s,el)=>s+Number(el.value||0),0);
+        qLeft.textContent=baseCentral-used;
+        qLeft.style.color=(baseCentral-used)<0?'#8b2118':'inherit';
+      };
+      qInps.forEach(el=>el.oninput=recalcQ);
+    }
+
     const recalcMulti=()=>{
       if(!container)return;
       let totalQty=0, totalAmt=0;
@@ -984,7 +1021,7 @@ function render(){
     };
 
     if(spotEl)spotEl.onchange=rebuildMulti;
-    if(saleDate)saleDate.onchange=()=>{selectedDate=saleDate.value||selectedDate;rebuildMulti()};
+    if(saleDate)saleDate.onchange=()=>{selectedDate=saleDate.value||selectedDate;render()};
     bindMulti();
     recalcMulti();
   }
@@ -999,6 +1036,23 @@ function render(){
     if(spot1+spot2+spot3>qty)return alert('Total Spot Distribution cannot exceed Total Purchase Quantity.');
     const batchLabel=`Batch ${db.purchases.length+1} - ${dt}`;
     db.purchases.push({id:id(),batchId:batchLabel,date:dt,qty,cost,transport,unitCost:(cost+transport)/qty,spot1,spot2,spot3,cashPaid,onlinePaid,supplier:f.get('supplier')});
+    persist();
+  });
+
+  form('quickAssignBatch',f=>{
+    const batchId=f.get('batchId');
+    const t1=Number(f.get('qSpot1')||0), t2=Number(f.get('qSpot2')||0), t3=Number(f.get('qSpot3')||0);
+    const total=t1+t2+t3;
+    if(total<=0)return alert('Enter a quantity greater than 0 for at least one spot.');
+    const centralBatch=batchRows(null,selectedDate).find(b=>b.batchId===batchId);
+    if(!centralBatch || total>centralBatch.qty){
+      return alert(`Cannot assign ${total}. Only ${centralBatch?centralBatch.qty:0} coconuts remain in Central for ${batchId}.`);
+    }
+    const p=db.purchases.find(x=>x.batchId===batchId);
+    if(!p)return;
+    p.spot1=Number(p.spot1||0)+t1;
+    p.spot2=Number(p.spot2||0)+t2;
+    p.spot3=Number(p.spot3||0)+t3;
     persist();
   });
 
@@ -1192,3 +1246,4 @@ render();
 </script>
 </body>
 </html>
+```[cite: 1]
