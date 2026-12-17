@@ -219,13 +219,9 @@ function batchRows(spot, throughDate='9999-99-99'){
   }
   return rows;
 }
-
-// Strict sequential batch availability:
-// Only the earliest batch in order with remaining coconuts (qty > 0) is available for sale.
-// Once its remaining coconuts reach 0, the next batch in line becomes available.
 function availableBatches(spot,date=selectedDate){
-  const orderedRemaining=batchRows(spot,date).filter(b=>b.qty>0);
-  return orderedRemaining.length ? [orderedRemaining[0]] : [];
+  const remaining=batchRows(spot,date).filter(b=>b.qty>0);
+  return remaining.length ? [remaining[0]] : [];
 }
 function batchCost(batchId){const p=db.purchases.find(x=>x.batchId===batchId);return p?(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)):0;}
 
@@ -420,14 +416,12 @@ function batchStockOverviewHtml(){
     const spArg = loc==='Central'?null:loc;
     const rows = batchRows(spArg);
     const remainingTotal = rows.reduce((a,b)=>a+b.qty,0);
-    const activeBatch = rows.find(b=>b.qty>0);
     return `<div class="spot">
       <b>${loc} — Remaining Total: ${remainingTotal} coconuts</b>
       ${rows.length ? `<div class="scroll" style="margin-top:6px"><table><thead><tr><th>Batch</th><th>Sold / Used</th><th>Remaining Left</th>${isPartner()?'<th>Cost/Coconut</th>':''}</tr></thead><tbody>${
         rows.map(b=>{
           const used = Math.max(0, b.allocatedQty - b.qty);
-          const isCurrent = activeBatch && activeBatch.batchId===b.batchId;
-          return `<tr><td>${safe(b.batchId)}${isCurrent?' <span class="muted">(Active next)</span>':''}</td><td>${used}</td><td><b>${b.qty}</b>${b.qty===0?' <span class="muted">(Closed)</span>':''}</td>${isPartner()?`<td>${money(b.unitCost)}</td>`:''}</tr>`;
+          return `<tr><td>${safe(b.batchId)}</td><td>${used}</td><td><b>${b.qty}</b>${b.qty===0?' <span class="muted">(Closed)</span>':''}</td>${isPartner()?`<td>${money(b.unitCost)}</td>`:''}</tr>`;
         }).join('')
       }</tbody></table></div>` : '<div class="muted" style="margin-top:4px">No batch stock allocated.</div>'}
     </div>`;
@@ -1066,7 +1060,8 @@ function exportCsv(which){
   for(const type of types){for(const x of db[type]||[])rows.push([type,...defs[type].map(k=>x[k]??'')])}
   const headers=['Record type',...([...new Set(types.flatMap(t=>defs[t]||[]))])];
   const body=rows.map(r=>{const obj={};(defs[r[0]]||[]).forEach((k,i)=>obj[k]=r[i+1]);return [r[0],...headers.slice(1).map(k=>obj[k]??'')]});
-  download('coconut-business-'+which+'.csv','\ufeff'+[headers,...body].map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv;charset=utf-8');
+  download('coconut-business-'+which+'.csv','﻿'+[headers,...body].map(r=>r.map(csvCell).join(',')).join('
+'),'text/csv;charset=utf-8');
 }
 
 document.getElementById('roleSelect').onchange=e=>{role=e.target.value;render()};
