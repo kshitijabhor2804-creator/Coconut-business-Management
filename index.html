@@ -7,188 +7,704 @@
 <link rel="manifest" href="/Coconut-business-Management/manifest.json">
 <title>Coconut Business Manager</title>
 <style>
-:root{font-family:system-ui,Arial;color:#172b24;background:#f3f7f4}*{box-sizing:border-box}body{margin:0}.top{background:#174b39;color:white;padding:22px 18px}.top h1{margin:0;font-size:23px}.top p{margin:6px 0 0;font-size:13px;opacity:.85}.wrap{max-width:1050px;margin:auto;padding:14px}.nav{display:flex;gap:8px;overflow:auto;margin:12px 0}.nav button,button{border:0;border-radius:9px;padding:10px 13px;background:#e1ebe5;color:#174b39;font-weight:650;white-space:nowrap;cursor:pointer}.nav button.active,.save{background:#176b4a;color:white}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.card{background:white;border:1px solid #dce7df;border-radius:13px;padding:14px;margin-bottom:12px}.muted{color:#64766c;font-size:12px}.big{font-size:23px;font-weight:750;margin-top:5px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.field{display:block;font-size:13px;font-weight:650;margin:12px 0}.field input,.field select{display:block;width:100%;padding:11px;border:1px solid #cbd9d0;border-radius:8px;margin-top:5px;background:white;font:inherit}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid #e4ece6;vertical-align:top}.scroll{overflow:auto}.notice{background:#fff7df;border:1px solid #ead79d;border-radius:10px;padding:12px;font-size:12px;line-height:1.5;margin:12px 0}.spot{background:#f0f6f2;border-radius:10px;padding:12px;margin:10px 0}.actions{display:flex;gap:8px;flex-wrap:wrap}.danger{background:#ffefed;color:#8b2118}.smallbtn{padding:7px 9px;font-size:12px;margin:2px}.editbtn{background:#e7f0ff;color:#164b83}.status{padding:10px;border-radius:8px;background:#e5f4e9;margin:8px 0;font-size:13px}.warn{background:#fff1df;border:1px solid #efd0a3}.good{background:#e5f4e9;border:1px solid #b9dfc4}.field input[type=checkbox]{display:inline;width:auto;margin-right:7px}.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.inline input{max-width:190px}.muted a{color:inherit}@media(min-width:650px){.cards{grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:repeat(3,1fr)}}
-</style></head>
+:root{font-family:system-ui,Arial;color:#172b24;background:#f3f7f4}
+*{box-sizing:border-box}body{margin:0}
+.top{background:#174b39;color:white;padding:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.top h1{margin:0;font-size:22px}.top p{margin:4px 0 0;font-size:12px;opacity:.85}
+.role-box{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.15);padding:6px 10px;border-radius:10px;font-size:12px}
+.role-box select{padding:5px 8px;border-radius:6px;border:0;font-weight:700;color:#174b39;background:white;cursor:pointer}
+.wrap{max-width:1080px;margin:auto;padding:14px}
+.nav{display:flex;gap:8px;overflow:auto;margin:12px 0;padding-bottom:4px}
+.nav button,button{border:0;border-radius:9px;padding:10px 13px;background:#e1ebe5;color:#174b39;font-weight:650;white-space:nowrap;cursor:pointer}
+.nav button.active,.save{background:#176b4a;color:white}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.card{background:white;border:1px solid #dce7df;border-radius:13px;padding:14px;margin-bottom:12px}
+.muted{color:#64766c;font-size:12px}
+.big{font-size:21px;font-weight:750;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.field{display:block;font-size:13px;font-weight:650;margin:10px 0}
+.field input,.field select{display:block;width:100%;padding:10px;border:1px solid #cbd9d0;border-radius:8px;margin-top:4px;background:white;font:inherit}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{text-align:left;padding:8px 5px;border-bottom:1px solid #e4ece6;vertical-align:top}
+.scroll{overflow:auto}
+.notice{background:#fff7df;border:1px solid #ead79d;border-radius:10px;padding:11px;font-size:12px;line-height:1.5;margin:10px 0}
+.spot{background:#f0f6f2;border-radius:10px;padding:12px;margin:8px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.danger{background:#ffefed;color:#8b2118}
+.smallbtn{padding:6px 9px;font-size:12px;margin:2px}
+.editbtn{background:#e7f0ff;color:#164b83}
+.linkbtn{background:none;border:0;color:#176b4a;text-decoration:underline;cursor:pointer;padding:0;font-weight:700;font-size:inherit}
+.status{padding:10px;border-radius:8px;background:#e5f4e9;margin:8px 0;font-size:13px}
+.warn{background:#fff1df;border:1px solid #efd0a3}
+.good{background:#e5f4e9;border:1px solid #b9dfc4}
+.field input[type=checkbox]{display:inline;width:auto;margin-right:7px}
+@media(min-width:650px){.cards,.grid4{grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
 <body>
-<header class="top"><h1>🥥 Coconut Business Manager</h1><p>One vehicle · Spot 1 · Spot 2 · Spot 3 · Partners · Employee management</p></header>
+<header class="top">
+  <div>
+    <h1>🥥 Coconut Business Manager</h1>
+    <p>Central Stock · Spot 1 · Spot 2 · Spot 3 · Tempo · Partners & Employees</p>
+  </div>
+  <div class="role-box">
+    <label for="roleSelect"><b>View as:</b></label>
+    <select id="roleSelect">
+      <option value="partner">Partner (Full Access)</option>
+      <option value="employee">Employee (No Financials)</option>
+    </select>
+  </div>
+</header>
+
 <main class="wrap">
-<div class="notice"><b>Data storage:</b> This version preserves records in this browser using local storage. It does not sync automatically between partners/devices. Use Backup regularly and keep the backup file safely. For shared live access, connect the app to Supabase.</div>
-<section class="cards">
-<div class="card"><div class="muted">Total sales</div><div class="big" id="totalSales">₹0</div></div>
-<div class="card"><div class="muted">Coconuts sold</div><div class="big" id="sold">0</div></div>
-<div class="card"><div class="muted">Stock remaining</div><div class="big" id="stock">0</div></div>
-<div class="card"><div class="muted">Money received</div><div class="big" id="received">₹0</div></div>
-</section>
-<nav class="nav" id="nav">
-<button class="active" data-page="dashboard">Dashboard</button><button data-page="purchase">Purchase</button><button data-page="sales">Sales</button><button data-page="payments">Payments</button><button data-page="stock">Stock & Wastage</button><button data-page="expenses">Expenses</button><button data-page="staff">Staff & Attendance</button><button data-page="reports">Reports & Profit</button><button data-page="data">Backup & Export</button>
-</nav>
-<div id="page"></div><p class="muted" style="text-align:center">Coconut Business Management</p></main>
+  <div class="notice">
+    <b>Data storage:</b> Preserves all records in this browser using local storage (v1/v2/v3 compatible). For multi-device live access and strict RLS database security, connect to Supabase. Download JSON backups regularly.
+  </div>
+
+  <section class="cards" id="topCards"></section>
+  <nav class="nav" id="nav"></nav>
+  <div id="page"></div>
+  <p class="muted" style="text-align:center">Coconut Business Management</p>
+</main>
+
 <script>
 'use strict';
 const KEY='coconut-business-preview-v3', OLD='coconut-business-preview-v2', OLDER='coconut-business-preview-v1';
-const blank=()=>({purchases:[],sales:[],payments:[],staff:[],attendance:[],expenses:[],wastage:[],stockOpenings:{},stockAdjustments:[],meta:{version:3}});
+const blank=()=>({purchases:[],sales:[],payments:[],staff:[],attendance:[],expenses:[],wastage:[],stockOpenings:{},stockAdjustments:[],meta:{version:3,monthlyComplete:{}}});
+
 let db;
 try{db=JSON.parse(localStorage.getItem(KEY)||'null')||JSON.parse(localStorage.getItem(OLD)||'null')||JSON.parse(localStorage.getItem(OLDER)||'null')||blank()}catch(e){db=blank()}
-// Carry forward any older v1 records that may not have been copied into a partially populated v2 store.
 try{const legacy=JSON.parse(localStorage.getItem(OLDER)||'null');if(legacy){for(const k of ['purchases','sales','payments','staff','attendance','expenses'])if(Array.isArray(legacy[k])&&(!Array.isArray(db[k])||db[k].length===0))db[k]=legacy[k]}}catch(e){}
 const base=blank(); for(const k of Object.keys(base)){if(db[k]===undefined)db[k]=base[k]}
 for(const k of ['purchases','sales','payments','staff','attendance','expenses','wastage','stockAdjustments'])if(!Array.isArray(db[k]))db[k]=[];
 if(!db.stockOpenings||typeof db.stockOpenings!=='object')db.stockOpenings={};
-db.meta=db.meta||{version:3};
-let current='dashboard', selectedDate=new Date().toLocaleDateString('en-CA'), editingPaymentIndex=null;
+db.meta=db.meta||{version:3,monthlyComplete:{}};
+
+let current='dashboard';
+let role='partner';
+let selectedDate=new Date().toLocaleDateString('en-CA');
+let selectedEmpDetailId=null;
+
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
 const sum=(a,k)=>a.reduce((s,x)=>s+Number(x[k]||0),0);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isCash=x=>String(x.mode||'').trim().toLowerCase()==='cash';
-const paymentTotals=a=>({cash:sum(a.filter(isCash),'amount'),online:sum(a.filter(x=>!isCash(x)),'amount'),total:sum(a,'amount')});
-const totals=()=>({bought:sum(db.purchases,'qty'),sold:sum(db.sales,'qty'),sales:sum(db.sales,'amount'),received:sum(db.payments,'amount'),cost:sum(db.purchases,'cost')});
+const isPartner=()=>role==='partner';
 const id=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+
 function persist(){db.meta.version=3;localStorage.setItem(KEY,JSON.stringify(db));render()}
-function field(label,id,type='number',value='',required=true){return `<label class="field">${label}<input id="${id}" name="${id}" type="${type}" value="${safe(value)}" ${type==='number'?'min="0" step="any"':''} ${required?'required':''}></label>`}
-function table(rows,heads){return rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x??'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="muted">No entries yet.</p>'}
-function dateFilter(id){return `<label class="field">Filter by date<input type="date" id="${id}" value="${safe(selectedDate)}"></label>`}
-function actionButtons(type,index){return `<button type="button" class="editbtn smallbtn" data-edit="${type}" data-index="${index}">Edit</button><button type="button" class="danger smallbtn" data-delete="${type}" data-index="${index}">Delete</button>`}
-const specs={
- purchase:{bucket:'purchases',fields:[['date','Date','date'],['qty','Quantity','number'],['cost','Purchase cost (₹)','number'],['transport','Transport cost (₹)','number'],['supplier','Supplier','text']],label:'purchase'},
- sale:{bucket:'sales',fields:[['date','Date','date'],['spot','Spot','select'],['qty','Quantity','number'],['amount','Sales amount (₹)','number']],label:'sale'},
- payment:{bucket:'payments',fields:[['date','Date','date'],['spot','Account / spot','select'],['mode','Mode','select'],['amount','Amount (₹)','number'],['note','Note','text']],label:'payment'},
- expense:{bucket:'expenses',fields:[['date','Date','date'],['category','Category','select'],['description','Description','text'],['amount','Amount (₹)','number']],label:'expense'},
- wastage:{bucket:'wastage',fields:[['date','Date','date'],['qty','Wasted coconuts','number'],['reason','Reason','text']],label:'wastage'},
- attendance:{bucket:'attendance',fields:[['date','Date','date'],['employeeName','Employee','text'],['status','Status','select']],label:'attendance'},
- staff:{bucket:'staff',fields:[['name','Employee name','text'],['salary','Monthly salary (₹)','number']],label:'employee'}
-};
-function editRecord(type,index){
- const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
- const vals={...row};
- for(const [key,label,kind] of spec.fields){
-  let v=vals[key]??'';
-  if(key==='spot'){v=prompt(label+' (Spot 1, Spot 2, Spot 3, Common account)',v);if(v===null)return}
-  else if(key==='mode'){v=prompt('Mode (Cash or Online)',v);if(v===null)return}
-  else if(key==='category'){v=prompt('Category (Salary, Transport, Rent, Maintenance, Other)',v);if(v===null)return}
-  else if(key==='status'){v=prompt('Status (Present or Absent)',v);if(v===null)return}
-  else {v=prompt(label,v);if(v===null)return}
-  if(kind==='number'){v=Number(v);if(!Number.isFinite(v)||v<0)return alert('Enter a valid non-negative number.')}
-  vals[key]=v;
- }
- if(type==='sale'&&Number(vals.qty)>availableStock()+Number(row.qty||0))return alert('Sale quantity cannot exceed available stock.');
- db[spec.bucket][index]=vals;persist();
+function field(label,idName,type='number',value='',required=true){
+  return `<label class="field">${label}<input id="${idName}" name="${idName}" type="${type}" value="${safe(value)}" ${type==='number'?'min="0" step="any"':''} ${required?'required':''}></label>`;
 }
-function deleteRecord(type,index){
- const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
- if(confirm(`Delete this ${spec.label} record? This cannot be undone unless you have a backup.`)){db[spec.bucket].splice(index,1);persist()}
+function table(rows,heads){
+  return rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x??'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="muted">No entries yet.</p>';
 }
-function history(type,dateId,cols,heads){
- const spec=specs[type],date=document.getElementById(dateId)?.value||selectedDate;
- const rows=db[spec.bucket].map((x,i)=>({x,i})).filter(o=>!date||o.x.date===date);
- return rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr>${cols(o.x).map(v=>`<td>${v??'—'}</td>`).join('')}<td>${actionButtons(type,o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No records for this date.</p>';
+function dateFilter(fid){return `<label class="field">Filter by date<input type="date" id="${fid}" value="${safe(selectedDate)}"></label>`}
+function actionButtons(type,index){
+  if(!isPartner()) return '<span class="muted">Partner only</span>';
+  return `<button type="button" class="editbtn smallbtn" data-edit="${type}" data-index="${index}">Edit</button><button type="button" class="danger smallbtn" data-delete="${type}" data-index="${index}">Delete</button>`;
 }
-function availableStock(){return sum(db.purchases,'qty')-sum(db.sales,'qty')-sum(db.wastage,'qty')+sum(db.stockAdjustments.filter(x=>x.direction==='in'),'qty')-sum(db.stockAdjustments.filter(x=>x.direction==='out'),'qty')}
+
+/* ---- STOCK CALCULATIONS (Central + Spot-wise) ---- */
+function getPurchaseDist(p){
+  const s1=Number(p.spot1||0), s2=Number(p.spot2||0), s3=Number(p.spot3||0);
+  const central=Number(p.qty||0)-s1-s2-s3;
+  return {s1,s2,s3,central:Math.max(0,central)};
+}
+function getSpotStock(spotName){
+  const key = spotName==='Spot 1'?'spot1':spotName==='Spot 2'?'spot2':'spot3';
+  const dist = sum(db.purchases, key);
+  const sold = sum(db.sales.filter(x=>x.spot===spotName), 'qty');
+  const wasted = sum(db.wastage.filter(x=>x.spot===spotName), 'qty');
+  return dist - sold - wasted;
+}
+function getCentralStock(){
+  const bought = sum(db.purchases, 'qty');
+  const distAll = sum(db.purchases,'spot1') + sum(db.purchases,'spot2') + sum(db.purchases,'spot3');
+  const unassignedWastage = sum(db.wastage.filter(x=>!x.spot||x.spot==='Central'), 'qty');
+  const adjIn = sum(db.stockAdjustments.filter(x=>x.direction==='in'), 'qty');
+  const adjOut = sum(db.stockAdjustments.filter(x=>x.direction==='out'), 'qty');
+  return bought - distAll - unassignedWastage + adjIn - adjOut;
+}
+function availableStock(){
+  return sum(db.purchases,'qty') - sum(db.sales,'qty') - sum(db.wastage,'qty')
+    + sum(db.stockAdjustments.filter(x=>x.direction==='in'),'qty')
+    - sum(db.stockAdjustments.filter(x=>x.direction==='out'),'qty');
+}
 function monthRecords(bucket,month){return db[bucket].filter(x=>String(x.date||'').slice(0,7)===month)}
 function openingFor(month){return db.stockOpenings[month]||null}
+
+function paymentTotals(a){
+  return {
+    cash: sum(a.filter(isCash),'amount'),
+    online: sum(a.filter(x=>!isCash(x)),'amount'),
+    total: sum(a,'amount')
+  };
+}
+function expenseCashOnline(expList){
+  let cash=0, online=0;
+  for(const e of expList){
+    if(e.cashAmount!==undefined || e.onlineAmount!==undefined){
+      cash+=Number(e.cashAmount||0);
+      online+=Number(e.onlineAmount||0);
+    } else {
+      cash+=Number(e.amount||0); // legacy expenses default to cash
+    }
+  }
+  return {cash, online, total:cash+online};
+}
+
 function profitFor(month){
- const opening=openingFor(month), purchases=monthRecords('purchases',month), sales=monthRecords('sales',month), waste=monthRecords('wastage',month), expenses=monthRecords('expenses',month);
- const missing=[];
- if(!opening||opening.qty===undefined||opening.value===undefined||opening.qty===''||opening.value==='')missing.push('Opening stock quantity and value');
- if(purchases.some(x=>x.transport===undefined||x.transport===null||x.transport===''))missing.push('Transport cost for one or more purchases (legacy purchase records need review)');
- if(purchases.some(x=>x.cost===undefined||x.cost===''||!Number.isFinite(Number(x.cost))))missing.push('Purchase cost records');
- if(sales.some(x=>x.qty===undefined||x.amount===undefined))missing.push('Sales records');
- if(waste.some(x=>x.qty===undefined))missing.push('Wastage records');
- const closingQty=Number(opening?.qty||0)+sum(purchases,'qty')-sum(sales,'qty')-sum(waste,'qty');
- const availableQty=Number(opening?.qty||0)+sum(purchases,'qty');
- const availableValue=Number(opening?.value||0)+sum(purchases,'cost')+sum(purchases,'transport');
- if(closingQty<0)missing.push('Stock reconciliation (closing stock is negative)');
- if(availableQty<0||availableValue<0)missing.push('Valid stock valuation');
- const avgCost=availableQty>0?availableValue/availableQty:0;
- const closingValue=Math.max(0,closingQty)*avgCost;
- const costConsumed=availableValue-closingValue;
- const salary=sum(expenses.filter(x=>String(x.category).toLowerCase()==='salary'),'amount');
- const other=sum(expenses.filter(x=>String(x.category).toLowerCase()!=='salary'),'amount');
- const salesAmount=sum(sales,'amount');
- const confirmed=!!db.meta.monthlyComplete?.[month];
- if(!confirmed)missing.push('Month-end completeness confirmation');
- return {missing,closingQty,closingValue,costConsumed,salary,other,salesAmount,profit:salesAmount-costConsumed-salary-other,confirmed,avgCost};
+  const opening=openingFor(month), purchases=monthRecords('purchases',month), sales=monthRecords('sales',month), waste=monthRecords('wastage',month), expenses=monthRecords('expenses',month);
+  const missing=[];
+  if(!opening||opening.qty===undefined||opening.value===undefined||opening.qty===''||opening.value==='')missing.push('Opening stock quantity and value');
+  if(purchases.some(x=>x.transport===undefined||x.transport===null||x.transport===''))missing.push('Transport cost for one or more purchases (legacy records need review)');
+  if(purchases.some(x=>x.cost===undefined||x.cost===''||!Number.isFinite(Number(x.cost))))missing.push('Purchase cost records');
+  if(sales.some(x=>x.qty===undefined||x.amount===undefined))missing.push('Sales records');
+  if(waste.some(x=>x.qty===undefined))missing.push('Wastage records');
+  const closingQty=Number(opening?.qty||0)+sum(purchases,'qty')-sum(sales,'qty')-sum(waste,'qty');
+  const availableQty=Number(opening?.qty||0)+sum(purchases,'qty');
+  const availableValue=Number(opening?.value||0)+sum(purchases,'cost')+sum(purchases,'transport');
+  if(closingQty<0)missing.push('Stock reconciliation (closing stock is negative)');
+  const avgCost=availableQty>0?availableValue/availableQty:0;
+  const closingValue=Math.max(0,closingQty)*avgCost;
+  const costConsumed=availableValue-closingValue;
+  const salary=sum(expenses.filter(x=>String(x.category).toLowerCase()==='salary'),'amount');
+  const other=sum(expenses.filter(x=>String(x.category).toLowerCase()!=='salary'),'amount');
+  const salesAmount=sum(sales,'amount');
+  const confirmed=!!db.meta.monthlyComplete?.[month];
+  if(!confirmed)missing.push('Month-end completeness confirmation');
+  return {missing,closingQty,closingValue,costConsumed,salary,other,salesAmount,profit:salesAmount-costConsumed-salary-other,confirmed,avgCost};
 }
+
+const specs={
+  purchase:{bucket:'purchases',fields:[['date','Date','date'],['qty','Total Quantity','number'],['cost','Purchase cost (₹)','number'],['transport','Transport cost (₹)','number'],['spot1','Spot 1 Qty','number'],['spot2','Spot 2 Qty','number'],['spot3','Spot 3 Qty','number'],['cashPaid','Cash Payment (₹)','number'],['onlinePaid','Online Payment (₹)','number'],['supplier','Supplier','text']],label:'purchase'},
+  sale:{bucket:'sales',fields:[['date','Date','date'],['spot','Spot','select'],['qty','Quantity','number'],['amount','Sales amount (₹)','number']],label:'sale'},
+  payment:{bucket:'payments',fields:[['date','Date','date'],['spot','Account / spot','select'],['mode','Mode','select'],['amount','Amount (₹)','number'],['note','Note','text']],label:'payment'},
+  expense:{bucket:'expenses',fields:[['date','Date','date'],['category','Category','select'],['description','Description','text'],['cashAmount','Cash Amount (₹)','number'],['onlineAmount','Online Amount (₹)','number']],label:'expense'},
+  wastage:{bucket:'wastage',fields:[['date','Date','date'],['spot','Spot / Central','select'],['qty','Wasted coconuts','number'],['reason','Reason','text']],label:'wastage'},
+  attendance:{bucket:'attendance',fields:[['date','Date','date'],['employeeName','Employee','text'],['status','Status','select']],label:'attendance'},
+  staff:{bucket:'staff',fields:[['name','Employee name','text'],['salary','Monthly salary (₹)','number'],['spot','Assigned Spot','select']],label:'employee'}
+};
+
+function editRecord(type,index){
+  const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
+  const vals={...row};
+  for(const [key,label,kind] of spec.fields){
+    let v=vals[key]??'';
+    if(key==='spot'){v=prompt(label+' (Spot 1, Spot 2, Spot 3, Central / Common account)',v);if(v===null)return}
+    else if(key==='mode'){v=prompt('Mode (Cash or Online (UPI/GPay))',v);if(v===null)return}
+    else if(key==='category'){v=prompt('Category (Petrol, Other Expenses, Salary, Transport, Rent, Maintenance, Utilities, Other)',v);if(v===null)return}
+    else if(key==='status'){v=prompt('Status (Present, Absent, Half Day, Leave)',v);if(v===null)return}
+    else {v=prompt(label,v);if(v===null)return}
+    if(kind==='number'){v=Number(v);if(!Number.isFinite(v)||v<0)return alert('Enter a valid non-negative number.')}
+    vals[key]=v;
+  }
+  if(type==='purchase' && (Number(vals.spot1||0)+Number(vals.spot2||0)+Number(vals.spot3||0))>Number(vals.qty||0)){
+    return alert('Total Spot Distribution cannot exceed Total Purchase Quantity.');
+  }
+  if(type==='expense'){
+    vals.amount = Number(vals.cashAmount||0)+Number(vals.onlineAmount||0);
+  }
+  db[spec.bucket][index]=vals;persist();
+}
+function deleteRecord(type,index){
+  const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
+  if(confirm(`Delete this ${spec.label} record? This cannot be undone unless you have a backup.`)){db[spec.bucket].splice(index,1);persist()}
+}
+function history(type,dateId,cols,heads){
+  const spec=specs[type],date=document.getElementById(dateId)?.value||selectedDate;
+  const rows=db[spec.bucket].map((x,i)=>({x,i})).filter(o=>!date||o.x.date===date);
+  return rows.length?`<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr>${cols(o.x).map(v=>`<td>${v??'—'}</td>`).join('')}<td>${actionButtons(type,o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No records for this date.</p>';
+}
+
 function render(){
- const t=totals();document.getElementById('totalSales').textContent=money(t.sales);document.getElementById('sold').textContent=t.sold;document.getElementById('stock').textContent=availableStock();document.getElementById('received').textContent=money(t.received);
- document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===current));
- let h='',p=document.getElementById('page');
- if(current==='dashboard'){
-  h=`<div class="card"><h3>Business overview</h3><div class="grid">${['Spot 1','Spot 2','Spot 3'].map(s=>{let a=db.sales.filter(x=>x.spot===s);return `<div class="spot"><b>${s}</b><div class="big">${money(sum(a,'amount'))}</div><small>${sum(a,'qty')} coconuts sold</small></div>`}).join('')}</div></div>
-  <div class="card"><h3>Summary</h3><p>Purchased: <b>${t.bought}</b></p><p>Sold: <b>${t.sold}</b></p><p>Wastage: <b>${sum(db.wastage,'qty')}</b></p><p>Current stock estimate: <b>${availableStock()}</b></p><p>Sales billed: <b>${money(t.sales)}</b></p><p>Payments received: <b>${money(t.received)}</b></p><p>Sales less payments: <b>${money(t.sales-t.received)}</b></p><div class="notice">Sales less payments is not profit. See Reports & Profit for month-end stock-based calculation.</div></div>`;
- }
- if(current==='purchase')h=`<div class="card"><h3>Record purchase</h3><form id="purchase">${field('Purchase date','date','date',selectedDate)}${field('Number of coconuts','qty')}${field('Total purchase cost (₹)','cost')}${field('Transport cost for this purchase (₹)','transport','number','0')}${field('Supplier','supplier','text','',false)}<button class="save">Save purchase</button></form></div><div class="card"><h3>Purchase date-wise history</h3>${dateFilter('purchaseDate')}${history('purchase','purchaseDate',x=>[safe(x.date),x.qty,money(x.cost),x.transport===undefined?'<b>Missing</b>':money(x.transport),safe(x.supplier||'—')],['Date','Qty','Purchase cost','Transport','Supplier'])}</div>`;
- if(current==='sales')h=`<div class="card"><h3>Record spot-wise sales</h3><form id="sale"><label class="field">Spot<select name="spot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>${field('Sales date','date','date',selectedDate)}${field('Coconuts sold','qty')}${field('Total sales amount (₹)','amount')}<button class="save">Save sales</button></form></div><div class="card"><h3>Sales date-wise history</h3>${dateFilter('salesDate')}${history('sale','salesDate',x=>[safe(x.date),safe(x.spot),x.qty,money(x.amount)],['Date','Spot','Qty','Amount'])}</div>`;
- if(current==='payments'){
-  const date=document.getElementById('paymentsDate')?.value||selectedDate, rows=db.payments.map((x,i)=>({x,i})).filter(o=>o.x.date===date), d=paymentTotals(rows.map(o=>o.x));
-  h=`<div class="card"><h3>Record payment (Cash + Online)</h3><form id="payment">${field('Payment date','paymentDate','date',selectedDate)}<label class="field">Received for<select name="spot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option><option>Common account</option></select></label>${field('Cash received (₹)','cashAmount','number','0')}${field('Online received (₹)','onlineAmount','number','0')}<label class="field">Customer / reference / note<input name="note" type="text"></label><button class="save">Save payment(s)</button></form></div>
-  <div class="card"><h3>Payments date-wise history</h3>${dateFilter('paymentsDate')}<p>Cash: <b>${money(d.cash)}</b> · Online: <b>${money(d.online)}</b> · Total: <b>${money(d.total)}</b></p>${rows.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Spot</th><th>Mode</th><th>Note</th><th>Amount</th><th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr><td>${safe(o.x.date)}</td><td>${safe(o.x.spot)}</td><td>${safe(o.x.mode)}</td><td>${safe(o.x.note||'—')}</td><td>${money(o.x.amount)}</td><td>${actionButtons('payment',o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No payment entries for this date.</p>'}</div>`;
- }
- if(current==='stock')h=`<div class="card"><h3>Set monthly opening stock</h3><p class="muted">Enter the quantity and total value of stock available at the start of the month. This is required for a reliable monthly profit calculation.</p><form id="opening"><label class="field">Month<input type="month" name="month" value="${safe(selectedDate.slice(0,7))}" required></label>${field('Opening stock quantity','openingQty')}${field('Opening stock total value (₹)','openingValue')}<button class="save">Save opening stock</button></form></div>
- <div class="card"><h3>Record stock wastage</h3><form id="wastage">${field('Date','date','date',selectedDate)}${field('Wasted coconuts','qty')}${field('Reason','reason','text','',false)}<button class="save">Save wastage</button></form></div>
- <div class="card"><h3>Stock date-wise history</h3>${dateFilter('stockDate')}<h4>Purchases / stock inflow</h4>${history('purchase','stockDate',x=>[safe(x.date),'Purchase',x.qty,money(Number(x.cost||0)+Number(x.transport||0))],['Date','Type','Qty','Recorded cost'])}<h4>Sales / stock outflow</h4>${history('sale','stockDate',x=>[safe(x.date),'Sale',x.qty,money(x.amount)],['Date','Type','Qty','Sales'])}<h4>Wastage history</h4>${history('wastage','stockDate',x=>[safe(x.date),x.qty,safe(x.reason||'—')],['Date','Wasted qty','Reason'])}
- <div class="spot"><b>Current estimated stock:</b> ${availableStock()} coconuts</div>
- <h4>Monthly opening stock records</h4>${Object.keys(db.stockOpenings).sort().map(m=>`<div class="spot"><b>${safe(m)}</b> · ${db.stockOpenings[m].qty} coconuts · ${money(db.stockOpenings[m].value)} <button class="editbtn smallbtn" data-opening-edit="${safe(m)}">Edit</button><button class="danger smallbtn" data-opening-delete="${safe(m)}">Delete</button></div>`).join('')||'<p class="muted">No opening stock records yet.</p>'}</div>`;
- if(current==='expenses')h=`<div class="card"><h3>Record salary and other expenses</h3><form id="expense">${field('Expense date','date','date',selectedDate)}<label class="field">Category<select name="category"><option>Salary</option><option>Transport</option><option>Rent</option><option>Maintenance</option><option>Utilities</option><option>Other</option></select></label>${field('Description','description','text','',false)}${field('Amount (₹)','amount')}<button class="save">Save expense</button></form><div class="notice">Enter actual salary paid/accrued as Salary expenses for the relevant month. Employee master salary is not automatically treated as a paid expense, to avoid double counting or assuming payment.</div></div><div class="card"><h3>Expenses date-wise history</h3>${dateFilter('expenseDate')}${history('expense','expenseDate',x=>[safe(x.date),safe(x.category),safe(x.description||'—'),money(x.amount)],['Date','Category','Description','Amount'])}</div>`;
- if(current==='staff'){
-  const date=document.getElementById('attendanceDate')?.value||selectedDate, attendance=db.attendance.map((x,i)=>({x,i})).filter(o=>o.x.date===date);
-  h=`<div class="card"><h3>Add employee</h3><form id="addEmployee">${field('Employee name','employeeName','text')}${field('Monthly salary reference (₹)','employeeSalary')}<button class="save">Add employee</button></form></div>
-  <div class="card"><h3>Employee list</h3>${db.staff.length?`<div class="scroll"><table><thead><tr><th>Name</th><th>Monthly salary reference</th><th>Actions</th></tr></thead><tbody>${db.staff.map((s,i)=>`<tr><td>${safe(s.name)}</td><td>${money(s.salary)}</td><td>${actionButtons('staff',i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No employees added.</p>'}</div>
-  <div class="card"><h3>Mark daily attendance</h3><label class="field">Attendance date<input id="attendanceDate" type="date" value="${safe(date)}"></label>${db.staff.map(s=>`<div class="spot"><b>${safe(s.name)}</b><select data-attendance-employee="${safe(s.id)}"><option value="Present">Present</option><option value="Absent">Absent</option></select></div>`).join('')}<button class="save" id="saveAttendance" type="button">Save attendance</button></div>
-  <div class="card"><h3>Attendance date-wise history</h3>${dateFilter('attendanceHistoryDate')}${attendance.length?`<div class="scroll"><table><thead><tr><th>Employee</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>${attendance.map(o=>`<tr><td>${safe(o.x.employeeName||db.staff.find(s=>String(s.id)===String(o.x.employeeId))?.name||'Employee')}</td><td>${safe(o.x.date)}</td><td>${safe(o.x.status)}</td><td>${actionButtons('attendance',o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No attendance records for this date.</p>'}</div>`;
-  // Set the saved attendance values after rendering.
- }
- if(current==='reports'){
-  const month=document.getElementById('reportMonth')?.value||selectedDate.slice(0,7), pr=profitFor(month), purchases=monthRecords('purchases',month),sales=monthRecords('sales',month),payments=monthRecords('payments',month),expenses=monthRecords('expenses',month),waste=monthRecords('wastage',month), opening=openingFor(month);
-  const spotRows=['Spot 1','Spot 2','Spot 3'].map(s=>[s,sum(sales.filter(x=>x.spot===s),'qty'),money(sum(sales.filter(x=>x.spot===s),'amount'))]);
-  h=`<div class="card"><h3>Monthly business report & profit</h3><label class="field">Select month<input type="month" id="reportMonth" value="${safe(month)}"></label>
-  <div class="grid"><div class="spot"><div class="muted">Sales</div><div class="big">${money(pr.salesAmount)}</div></div><div class="spot"><div class="muted">Purchase + transport</div><div class="big">${money(sum(purchases,'cost')+sum(purchases,'transport'))}</div></div><div class="spot"><div class="muted">Wastage</div><div class="big">${sum(waste,'qty')} coconuts</div></div><div class="spot"><div class="muted">Closing stock</div><div class="big">${pr.closingQty}</div></div><div class="spot"><div class="muted">Salary expenses</div><div class="big">${money(pr.salary)}</div></div><div class="spot"><div class="muted">Other expenses</div><div class="big">${money(pr.other)}</div></div></div>
-  <p>Opening stock: <b>${opening?opening.qty+' coconuts · '+money(opening.value):'Not entered'}</b></p><p>Closing stock estimated value: <b>${money(pr.closingValue)}</b></p><p>Stock cost consumed (sold + wastage): <b>${money(pr.costConsumed)}</b></p>
-  ${pr.missing.length?`<div class="status warn"><b>Final Profit is not available.</b><br>Complete these items first:<ul>${pr.missing.map(x=>`<li>${safe(x)}</li>`).join('')}</ul></div>`:`<div class="status good"><b>Final Profit: ${money(pr.profit)}</b><br>Based on the recorded monthly stock valuation and expenses.</div>`}
-  <label class="field"><input type="checkbox" id="completeMonth" ${pr.confirmed?'checked':''}> I confirm that all purchases, sales, transport, wastage, salaries and other expenses for this month have been entered and checked.</label><button class="save" id="saveMonthComplete">Save month-end confirmation</button>
-  <div class="notice"><b>Calculation method:</b> Available stock value = opening stock value + purchase cost + transport. Weighted-average cost per coconut is used to value closing stock. Stock cost consumed = available stock value − closing stock value. Profit = sales − stock cost consumed − salary expenses − other expenses. Final Profit remains hidden until opening stock, legacy transport values, reconciliation and month-end confirmation are complete. Wastage is included in stock cost consumed and is not deducted twice.</div></div>
-  <div class="card"><h3>Monthly transaction summaries</h3><p>Purchases: <b>${sum(purchases,'qty')}</b> coconuts · ${money(sum(purchases,'cost'))}</p><p>Sales quantity: <b>${sum(sales,'qty')}</b> · ${money(sum(sales,'amount'))}</p><p>Payments received: <b>${money(sum(payments,'amount'))}</b></p><p>Expenses recorded: <b>${money(sum(expenses,'amount'))}</b></p><p>Uncollected vs sales (simple comparison): <b>${money(sum(sales,'amount')-sum(payments,'amount'))}</b></p>${table(spotRows,['Spot','Coconuts sold','Sales amount'])}</div>
-  <div class="card"><h3>Monthly date-wise detail</h3><h4>Purchases</h4>${table(purchases.map(x=>[safe(x.date),x.qty,money(x.cost),x.transport===undefined?'Missing':money(x.transport),safe(x.supplier||'—')]),['Date','Qty','Purchase cost','Transport','Supplier'])}<h4>Sales</h4>${table(sales.map(x=>[safe(x.date),safe(x.spot),x.qty,money(x.amount)]),['Date','Spot','Qty','Amount'])}<h4>Payments</h4>${table(payments.map(x=>[safe(x.date),safe(x.spot),safe(x.mode),money(x.amount)]),['Date','Account','Mode','Amount'])}<h4>Expenses</h4>${table(expenses.map(x=>[safe(x.date),safe(x.category),safe(x.description||'—'),money(x.amount)]),['Date','Category','Description','Amount'])}<h4>Wastage</h4>${table(waste.map(x=>[safe(x.date),x.qty,safe(x.reason||'—')]),['Date','Qty','Reason'])}</div>`;
- }
- if(current==='data')h=`<div class="card"><h3>Data backup</h3><p>Download a full JSON backup containing all records, opening stock entries and settings. Keep it somewhere safe before major edits or deletion.</p><div class="actions"><button class="save" id="backup">Download full backup (JSON)</button><label class="field">Restore from JSON backup<input id="restoreFile" type="file" accept=".json,application/json"></label></div><div class="notice">Restoring replaces the current browser data. Download a backup of the current data first.</div></div>
- <div class="card"><h3>CSV export</h3><p>Export individual record types to CSV for Excel or monthly review.</p><div class="actions"><button class="save" data-csv="all">Export all records (CSV)</button>${['purchases','sales','payments','expenses','attendance','wastage','staff'].map(k=>`<button data-csv="${k}">Export ${k} CSV</button>`).join('')}</div></div>
- <div class="card"><h3>Data status</h3><p>Purchases: ${db.purchases.length} · Sales: ${db.sales.length} · Payments: ${db.payments.length} · Expenses: ${db.expenses.length} · Attendance: ${db.attendance.length} · Wastage: ${db.wastage.length}</p><p class="muted">Existing records from previous browser versions are carried forward. Older purchase entries without transport values are flagged in the profit report and must be reviewed.</p></div>`;
- p.innerHTML=h;
- const form=(id,fn)=>{const f=document.getElementById(id);if(f)f.onsubmit=e=>{e.preventDefault();try{fn(new FormData(f))}catch(err){alert(err.message||'Could not save.')}}};
- form('purchase',f=>{const qty=+f.get('qty'),cost=+f.get('cost'),transport=+f.get('transport');if(qty<=0||cost<0||transport<0)return alert('Enter valid quantity and costs.');db.purchases.push({date:f.get('date'),qty,cost,transport,supplier:f.get('supplier')});persist()});
- form('sale',f=>{const qty=+f.get('qty'),amount=+f.get('amount');if(qty<=0||amount<0)return alert('Enter valid quantity and amount.');if(qty>availableStock())return alert('Not enough stock recorded. Available stock: '+availableStock());db.sales.push({date:f.get('date'),spot:f.get('spot'),qty,amount});persist()});
- form('payment',f=>{const date=f.get('paymentDate'),spot=f.get('spot'),note=f.get('note')||'',cash=Number(f.get('cashAmount')||0),online=Number(f.get('onlineAmount')||0);if(!date||cash<0||online<0||!Number.isFinite(cash)||!Number.isFinite(online)||cash+online<=0)return alert('Enter a valid date and at least one positive payment amount.');if(cash>0)db.payments.push({date,spot,mode:'Cash',amount:cash,note});if(online>0)db.payments.push({date,spot,mode:'Online (UPI/GPay)',amount:online,note});persist()});
- form('wastage',f=>{const qty=+f.get('qty');if(qty<=0||qty>availableStock())return alert('Enter a valid wastage quantity within available stock.');db.wastage.push({date:f.get('date'),qty,reason:f.get('reason')});persist()});
- form('expense',f=>{const amount=+f.get('amount');if(amount<0||!Number.isFinite(amount))return alert('Enter a valid amount.');db.expenses.push({date:f.get('date'),category:f.get('category'),description:f.get('description'),amount});persist()});
- form('addEmployee',f=>{const name=String(f.get('employeeName')||'').trim(),salary=Number(f.get('employeeSalary'));if(!name||salary<0||!Number.isFinite(salary))return alert('Enter a valid employee name and salary.');db.staff.push({id:id(),name,salary});persist()});
- form('opening',f=>{const month=f.get('month'),qty=Number(f.get('openingQty')),value=Number(f.get('openingValue'));if(!month||qty<0||value<0||!Number.isFinite(qty)||!Number.isFinite(value))return alert('Enter valid opening stock quantity and value.');db.stockOpenings[month]={qty,value,updatedAt:new Date().toISOString()};persist()});
- ['purchaseDate','salesDate','paymentsDate','stockDate','expenseDate','attendanceHistoryDate'].forEach(fid=>{const el=document.getElementById(fid);if(el)el.onchange=()=>{selectedDate=el.value||selectedDate;render()}});
- const ad=document.getElementById('attendanceDate');if(ad)ad.onchange=()=>{selectedDate=ad.value||selectedDate;render()};
- const saveAtt=document.getElementById('saveAttendance');if(saveAtt)saveAtt.onclick=()=>{const date=document.getElementById('attendanceDate').value;if(!date)return alert('Choose a date.');const records=[...document.querySelectorAll('[data-attendance-employee]')].map(el=>{const emp=db.staff.find(s=>String(s.id)===el.dataset.attendanceEmployee);return {employeeId:emp?.id,employeeName:emp?.name||'Employee',date,status:el.value}});db.attendance=db.attendance.filter(a=>!(a.date===date&&records.some(r=>String(r.employeeId)===String(a.employeeId))));db.attendance.push(...records);persist()};
- // Reapply previously recorded attendance selections.
- if(current==='staff'){const date=document.getElementById('attendanceDate')?.value;document.querySelectorAll('[data-attendance-employee]').forEach(el=>{const a=db.attendance.find(x=>x.date===date&&String(x.employeeId)===el.dataset.attendanceEmployee);if(a)el.value=a.status})}
- document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editRecord(b.dataset.edit,Number(b.dataset.index)));
- document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.delete,Number(b.dataset.index)));
- document.querySelectorAll('[data-opening-edit]').forEach(b=>b.onclick=()=>{const m=b.dataset.openingEdit,o=db.stockOpenings[m];if(!o)return;const q=prompt('Opening stock quantity for '+m,o.qty);if(q===null)return;const v=prompt('Opening stock total value (₹) for '+m,o.value);if(v===null)return;if(!Number.isFinite(Number(q))||Number(q)<0||!Number.isFinite(Number(v))||Number(v)<0)return alert('Enter valid non-negative values.');db.stockOpenings[m]={qty:Number(q),value:Number(v),updatedAt:new Date().toISOString()};persist()});
- document.querySelectorAll('[data-opening-delete]').forEach(b=>b.onclick=()=>{const m=b.dataset.openingDelete;if(confirm('Delete opening stock record for '+m+'?')){delete db.stockOpenings[m];if(db.meta.monthlyComplete)delete db.meta.monthlyComplete[m];persist()}});
- const rm=document.getElementById('reportMonth');if(rm)rm.onchange=()=>render();
- const cm=document.getElementById('saveMonthComplete');if(cm)cm.onclick=()=>{const month=document.getElementById('reportMonth').value;if(!month)return alert('Choose a month.');db.meta.monthlyComplete=db.meta.monthlyComplete||{};if(document.getElementById('completeMonth').checked)db.meta.monthlyComplete[month]=true;else delete db.meta.monthlyComplete[month];persist()};
- const backup=document.getElementById('backup');if(backup)backup.onclick=()=>download('coconut-business-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(db,null,2),'application/json');
- const restore=document.getElementById('restoreFile');if(restore)restore.onchange=async()=>{const file=restore.files[0];if(!file)return;try{const incoming=JSON.parse(await file.text());if(!incoming||typeof incoming!=='object'||!Array.isArray(incoming.purchases)||!Array.isArray(incoming.sales))throw new Error('This does not look like a valid Coconut Business Manager backup.');if(!confirm('Replace all current records with this backup? Download your current backup first.'))return;db={...blank(),...incoming};for(const k of ['purchases','sales','payments','staff','attendance','expenses','wastage','stockAdjustments'])if(!Array.isArray(db[k]))db[k]=[];persist();alert('Backup restored.')}catch(e){alert(e.message||'Could not restore backup.')}};
- document.querySelectorAll('[data-csv]').forEach(b=>b.onclick=()=>exportCsv(b.dataset.csv));
+  const todayStr = new Date().toLocaleDateString('en-CA');
+  const thisMonth = selectedDate.slice(0,7);
+  const dailySales = db.sales.filter(x=>x.date===todayStr);
+  const monthlySales = monthRecords('sales', thisMonth);
+  const totalPurchaseQty = sum(db.purchases,'qty');
+  const totalPurchaseCost = sum(db.purchases,'cost');
+  const totalExp = expenseCashOnline(db.expenses).total;
+  const totalStock = availableStock();
+
+  // Top Cards (Hide financials for Employees)
+  const topCardsEl = document.getElementById('topCards');
+  if(isPartner()){
+    topCardsEl.innerHTML = `
+      <div class="card"><div class="muted">Daily Sales (${todayStr})</div><div class="big">${money(sum(dailySales,'amount'))}</div></div>
+      <div class="card"><div class="muted">Monthly Sales (${thisMonth})</div><div class="big">${money(sum(monthlySales,'amount'))}</div></div>
+      <div class="card"><div class="muted">Stock Remaining</div><div class="big">${totalStock}</div></div>
+      <div class="card"><div class="muted">Total Expenses</div><div class="big">${money(totalExp)}</div></div>
+    `;
+  } else {
+    topCardsEl.innerHTML = `
+      <div class="card"><div class="muted">Daily Sales Qty</div><div class="big">${sum(dailySales,'qty')}</div></div>
+      <div class="card"><div class="muted">Monthly Sales Qty</div><div class="big">${sum(monthlySales,'qty')}</div></div>
+      <div class="card"><div class="muted">Total Stock Remaining</div><div class="big">${totalStock}</div></div>
+      <div class="card"><div class="muted">Central Stock</div><div class="big">${getCentralStock()}</div></div>
+    `;
+  }
+
+  // Navigation Tabs based on Role
+  const allTabs = [
+    ['dashboard','Dashboard',true],
+    ['purchase','Purchase',isPartner()],
+    ['sales','Sales',true],
+    ['payments','Payments',isPartner()],
+    ['stock','Stock & Wastage',true],
+    ['expenses','Tempo & Expenses',isPartner()],
+    ['staff','Staff & Attendance',true],
+    ['reports','Reports & Profit',isPartner()],
+    ['data','Backup & Export',isPartner()]
+  ].filter(t=>t[2]);
+  if(!allTabs.some(t=>t[0]===current)) current='dashboard';
+
+  document.getElementById('nav').innerHTML = allTabs.map(([k,label])=>`<button class="${current===k?'active':''}" data-page="${k}">${label}</button>`).join('');
+  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{current=b.dataset.page;render()});
+
+  let h='', p=document.getElementById('page');
+
+  /* ---- 1. DASHBOARD ---- */
+  if(current==='dashboard'){
+    h=`<div class="card"><h3>Business Overview & Spot-wise Stock Remaining</h3>
+      <div class="grid4">
+        <div class="spot"><b>Central Stock</b><div class="big">${getCentralStock()}</div><small class="muted">Unassigned coconuts</small></div>
+        ${['Spot 1','Spot 2','Spot 3'].map(s=>{
+          let a=db.sales.filter(x=>x.spot===s);
+          return `<div class="spot"><b>${s}</b><div class="big">${isPartner()?money(sum(a,'amount')):sum(a,'qty')+' sold'}</div><small>Stock left: <b>${getSpotStock(s)}</b> · Sold: ${sum(a,'qty')}</small></div>`;
+        }).join('')}
+      </div>
+    </div>`;
+    if(isPartner()){
+      h+=`<div class="card"><h3>Financial Summary</h3>
+        <p>Total Purchase: <b>${totalPurchaseQty} coconuts</b> · <b>${money(totalPurchaseCost)}</b></p>
+        <p>Total Sales Billed: <b>${money(sum(db.sales,'amount'))}</b> (${sum(db.sales,'qty')} coconuts)</p>
+        <p>Total Wastage: <b>${sum(db.wastage,'qty')} coconuts</b></p>
+        <p>Total Expenses (Petrol + Other + Salary): <b>${money(totalExp)}</b></p>
+        <p>Payments Received: <b>${money(sum(db.payments,'amount'))}</b></p>
+        <p>Sales less Payments Received: <b>${money(sum(db.sales,'amount')-sum(db.payments,'amount'))}</b></p>
+        <div class="notice">Sales less payments is not profit. Open <b>Reports & Profit</b> for complete month-end stock-based profit.</div>
+      </div>`;
+    }
+  }
+
+  /* ---- 2. PURCHASE ---- */
+  if(current==='purchase'){
+    const mPurch = monthRecords('purchases', thisMonth);
+    h=`<div class="card"><h3>Record Purchase – नारळ खरेदी (Single Daily Entry)</h3>
+      <form id="purchase">
+        <div class="grid">
+          ${field('Date','date','date',selectedDate)}
+          ${field('Total Quantity (Coconuts)','qty')}
+          ${field('Total Purchase Cost (₹)','cost')}
+          ${field('Transport Cost (₹)','transport','number','0')}
+          ${field('Supplier (Optional)','supplier','text','',false)}
+        </div>
+        <h4>Spot Distribution (Must not exceed Total Quantity)</h4>
+        <div class="grid4">
+          ${field('Spot 1 Qty','spot1','number','0')}
+          ${field('Spot 2 Qty','spot2','number','0')}
+          ${field('Spot 3 Qty','spot3','number','0')}
+          <div class="spot"><div class="muted">Central Stock Remaining</div><div class="big" id="previewCentral">0</div></div>
+        </div>
+        <h4>Payment Split (Single Transaction)</h4>
+        <div class="grid">
+          ${field('Cash Payment (₹)','cashPaid','number','0')}
+          ${field('Online Payment (₹)','onlinePaid','number','0')}
+          <div class="spot"><div class="muted">Total Payment</div><div class="big" id="previewPayTotal">₹0</div></div>
+        </div>
+        <button class="save">Save Purchase</button>
+      </form>
+    </div>
+    <div class="card"><h3>Monthly Purchase Summary (${thisMonth})</h3>
+      <p>Monthly Purchase Qty: <b>${sum(mPurch,'qty')} coconuts</b> · Monthly Purchase Cost: <b>${money(sum(mPurch,'cost'))}</b></p>
+    </div>
+    <div class="card"><h3>Date-wise Purchase History</h3>${dateFilter('purchaseDate')}
+      ${history('purchase','purchaseDate',x=>{
+        const d=getPurchaseDist(x);
+        const payCash=Number(x.cashPaid||0), payOnline=Number(x.onlinePaid||0);
+        return [safe(x.date),x.qty,money(x.cost),x.transport===undefined?'<b>Missing</b>':money(x.transport),`S1:${d.s1} S2:${d.s2} S3:${d.s3} C:${d.central}`,`Cash:${money(payCash)}<br>Online:${money(payOnline)}<br><b>Total:${money(payCash+payOnline)}</b>`,safe(x.supplier||'—')];
+      },['Date','Qty','Cost','Transport','Distribution','Payment','Supplier'])}
+    </div>`;
+  }
+
+  /* ---- 3. SALES ---- */
+  if(current==='sales'){
+    const mSales = monthRecords('sales', thisMonth);
+    h=`<div class="card"><h3>Record Spot-wise Sales</h3>
+      <p class="muted">No daily purchase is required. You can sell remaining stock from previous days.</p>
+      <form id="sale">
+        <div class="grid">
+          <label class="field">Spot<select name="spot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>
+          ${field('Sales Date','date','date',selectedDate)}
+          ${field('Sold Quantity','qty')}
+          ${isPartner()?field('Sales Amount (₹) – Partner only','amount','number','0'):''}
+        </div>
+        <button class="save">Save Sales</button>
+      </form>
+    </div>
+    <div class="card"><h3>Sales Reports (Daily & Monthly)</h3>
+      <p>Daily Qty: <b>${sum(db.sales.filter(x=>x.date===selectedDate),'qty')}</b> ${isPartner()?`· Daily Amount: <b>${money(sum(db.sales.filter(x=>x.date===selectedDate),'amount'))}</b>`:''}</p>
+      <p>Monthly Qty (${thisMonth}): <b>${sum(mSales,'qty')}</b> ${isPartner()?`· Monthly Amount: <b>${money(sum(mSales,'amount'))}</b>`:''}</p>
+      ${table(['Spot 1','Spot 2','Spot 3'].map(s=>{
+        const ms=mSales.filter(x=>x.spot===s);
+        return isPartner()?[s,sum(ms,'qty'),money(sum(ms,'amount')),getSpotStock(s)]:[s,sum(ms,'qty'),getSpotStock(s)];
+      }),isPartner()?['Spot','Monthly Qty','Monthly Amount','Remaining Stock']:['Spot','Monthly Qty','Remaining Stock'])}
+    </div>
+    <div class="card"><h3>Sales Date-wise History</h3>${dateFilter('salesDate')}
+      ${history('sale','salesDate',x=>isPartner()?[safe(x.date),safe(x.spot),x.qty,money(x.amount)]:[safe(x.date),safe(x.spot),x.qty],isPartner()?['Date','Spot','Qty','Amount']:['Date','Spot','Qty'])}
+    </div>`;
+  }
+
+  /* ---- 4. PAYMENTS RECEIVED ---- */
+  if(current==='payments'){
+    const date=document.getElementById('paymentsDate')?.value||selectedDate;
+    const rows=db.payments.map((x,i)=>({x,i})).filter(o=>o.x.date===date);
+    const d=paymentTotals(rows.map(o=>o.x));
+    const mPay=paymentTotals(monthRecords('payments',thisMonth));
+    h=`<div class="card"><h3>Record Payment Received (Cash + Online)</h3>
+      <p class="muted">Payments received from customers/other sources are kept completely separate from Purchase & Expense payouts.</p>
+      <form id="payment">
+        <div class="grid">
+          ${field('Payment Date','paymentDate','date',selectedDate)}
+          <label class="field">Spot / Common Account<select name="spot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option><option>Common account</option></select></label>
+          ${field('Cash Received (₹)','cashAmount','number','0')}
+          ${field('Online Received (₹)','onlineAmount','number','0')}
+          <label class="field">Optional Note / Reference<input name="note" type="text"></label>
+        </div>
+        <button class="save">Save Payment(s)</button>
+      </form>
+    </div>
+    <div class="card"><h3>Payment Reports</h3>
+      <p><b>Daily (${date}):</b> Cash ${money(d.cash)} · Online ${money(d.online)} · Total ${money(d.total)}</p>
+      <p><b>Monthly (${thisMonth}):</b> Cash ${money(mPay.cash)} · Online ${money(mPay.online)} · Total ${money(mPay.total)}</p>
+    </div>
+    <div class="card"><h3>Payments Date-wise History</h3>${dateFilter('paymentsDate')}
+      ${rows.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Spot/Account</th><th>Mode</th><th>Note</th><th>Amount</th><th>Actions</th></tr></thead><tbody>${rows.map(o=>`<tr><td>${safe(o.x.date)}</td><td>${safe(o.x.spot)}</td><td>${safe(o.x.mode)}</td><td>${safe(o.x.note||'—')}</td><td>${money(o.x.amount)}</td><td>${actionButtons('payment',o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No payment entries for this date.</p>'}
+    </div>`;
+  }
+
+  /* ---- 5. STOCK & WASTAGE ---- */
+  if(current==='stock'){
+    h=`<div class="card"><h3>Stock Remaining – Central & Spot-wise</h3>
+      <div class="grid4">
+        <div class="spot"><b>Central Stock</b><div class="big">${getCentralStock()}</div></div>
+        <div class="spot"><b>Spot 1</b><div class="big">${getSpotStock('Spot 1')}</div></div>
+        <div class="spot"><b>Spot 2</b><div class="big">${getSpotStock('Spot 2')}</div></div>
+        <div class="spot"><b>Spot 3</b><div class="big">${getSpotStock('Spot 3')}</div></div>
+      </div>
+      <div class="status good"><b>Total Combined Stock (Central + Spot 1 + Spot 2 + Spot 3):</b> ${availableStock()} coconuts</div>
+    </div>`;
+    if(isPartner()){
+      h+=`<div class="card"><h3>Set Monthly Opening Stock</h3>
+        <form id="opening">
+          <div class="grid">
+            <label class="field">Month<input type="month" name="month" value="${safe(thisMonth)}" required></label>
+            ${field('Opening Stock Quantity','openingQty')}
+            ${field('Opening Stock Total Value (₹)','openingValue')}
+          </div>
+          <button class="save">Save Opening Stock</button>
+        </form>
+        <h4>Saved Opening Stock Records</h4>
+        ${Object.keys(db.stockOpenings).sort().map(m=>`<div class="spot"><b>${safe(m)}</b> · ${db.stockOpenings[m].qty} coconuts · ${money(db.stockOpenings[m].value)} <button class="editbtn smallbtn" data-opening-edit="${safe(m)}">Edit</button><button class="danger smallbtn" data-opening-delete="${safe(m)}">Delete</button></div>`).join('')||'<p class="muted">No opening stock records yet.</p>'}
+      </div>`;
+    }
+    h+=`<div class="card"><h3>Record Stock Wastage</h3>
+      <form id="wastage">
+        <div class="grid">
+          ${field('Date','date','date',selectedDate)}
+          <label class="field">Location<select name="spot"><option>Central</option><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>
+          ${field('Wasted Coconuts','qty')}
+          ${field('Reason','reason','text','',false)}
+        </div>
+        <button class="save">Save Wastage</button>
+      </form>
+    </div>
+    <div class="card"><h3>Stock Date-wise History</h3>${dateFilter('stockDate')}
+      <h4>Wastage History</h4>
+      ${history('wastage','stockDate',x=>[safe(x.date),safe(x.spot||'Central'),x.qty,safe(x.reason||'—')],['Date','Location','Wasted Qty','Reason'])}
+    </div>`;
+  }
+
+  /* ---- 6. TEMPO & EXPENSES ---- */
+  if(current==='expenses'){
+    const mExp = monthRecords('expenses', thisMonth);
+    const petrolCO = expenseCashOnline(mExp.filter(x=>x.category==='Petrol'));
+    const otherTempoCO = expenseCashOnline(mExp.filter(x=>x.category==='Other Expenses'));
+    const allCO = expenseCashOnline(mExp);
+    h=`<div class="card"><h3>Record Tempo & Business Expenses (Cash + Online)</h3>
+      <form id="expense">
+        <div class="grid">
+          ${field('Expense Date','date','date',selectedDate)}
+          <label class="field">Category<select name="category"><option>Petrol</option><option>Other Expenses</option><option>Salary</option><option>Transport</option><option>Rent</option><option>Maintenance</option><option>Utilities</option><option>Other</option></select></label>
+          ${field('Description','description','text','',false)}
+          ${field('Cash Amount (₹)','cashAmount','number','0')}
+          ${field('Online Amount (₹)','onlineAmount','number','0')}
+        </div>
+        <button class="save">Save Expense</button>
+      </form>
+    </div>
+    <div class="card"><h3>Monthly Tempo Expense Report (${thisMonth})</h3>
+      ${table([
+        ['Petrol', money(petrolCO.cash), money(petrolCO.online), money(petrolCO.total)],
+        ['Other Expenses', money(otherTempoCO.cash), money(otherTempoCO.online), money(otherTempoCO.total)],
+        ['<b>All Monthly Expenses (Total)</b>', `<b>${money(allCO.cash)}</b>`, `<b>${money(allCO.online)}</b>`, `<b>${money(allCO.total)}</b>`]
+      ],['Expense Type','Cash','Online','Total'])}
+    </div>
+    <div class="card"><h3>Expenses Date-wise History</h3>${dateFilter('expenseDate')}
+      ${history('expense','expenseDate',x=>{
+        const c=x.cashAmount!==undefined?Number(x.cashAmount):Number(x.amount||0);
+        const o=Number(x.onlineAmount||0);
+        return [safe(x.date),safe(x.category),safe(x.description||'—'),money(c),money(o),money(c+o)];
+      },['Date','Category','Description','Cash','Online','Total'])}
+    </div>`;
+  }
+
+  /* ---- 7. STAFF & ATTENDANCE ---- */
+  if(current==='staff'){
+    const date=document.getElementById('attendanceDate')?.value||selectedDate;
+    const mAtt=monthRecords('attendance', thisMonth);
+    h='';
+    if(isPartner()){
+      h+=`<div class="card"><h3>Add Employee</h3>
+        <form id="addEmployee">
+          <div class="grid">
+            ${field('Employee Name','employeeName','text')}
+            ${field('Monthly Salary Reference (₹)','employeeSalary')}
+            <label class="field">Assigned Spot<select name="employeeSpot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option><option>Common</option></select></label>
+          </div>
+          <button class="save">Add Employee</button>
+        </form>
+      </div>`;
+    }
+    h+=`<div class="card"><h3>Monthly Attendance Screen (${thisMonth}) – Click Name for Full Details</h3>
+      ${db.staff.length?table(db.staff.map((s,i)=>{
+        const empRecs = mAtt.filter(a=>String(a.employeeId)===String(s.id));
+        const totalWorking = empRecs.length || 0;
+        const pCnt = empRecs.filter(a=>a.status==='Present').length;
+        const aCnt = empRecs.filter(a=>a.status==='Absent').length;
+        const hCnt = empRecs.filter(a=>a.status==='Half Day').length;
+        const lCnt = empRecs.filter(a=>a.status==='Leave').length;
+        const row = [
+          `<button class="linkbtn" data-emp-detail="${safe(s.id)}">${safe(s.name)}</button>`,
+          safe(s.spot||'—'),
+          isPartner()?money(s.salary):'—',
+          `${pCnt}/${totalWorking}`, `${aCnt}/${totalWorking}`, `${hCnt}/${totalWorking}`, `${lCnt}/${totalWorking}`,
+          isPartner()?actionButtons('staff',i):'—'
+        ];
+        return row;
+      }),['Employee Name','Spot','Salary','Present','Absent','Half Day','Leave','Actions']):'<p class="muted">No employees added yet.</p>'}
+    </div>`;
+
+    if(selectedEmpDetailId){
+      const emp = db.staff.find(s=>String(s.id)===String(selectedEmpDetailId));
+      if(emp){
+        const empHistory = mAtt.filter(a=>String(a.employeeId)===String(emp.id)).sort((a,b)=>a.date.localeCompare(b.date));
+        h+=`<div class="card"><h3>Date-wise Attendance for ${safe(emp.name)} (${thisMonth}) <button class="smallbtn" id="closeEmpDetail">Close</button></h3>
+          ${table(empHistory.map(x=>[safe(x.date),safe(x.status)]),['Date','Status'])}
+        </div>`;
+      }
+    }
+
+    if(isPartner()){
+      h+=`<div class="card"><h3>Mark Daily Attendance</h3>
+        <label class="field">Attendance Date<input id="attendanceDate" type="date" value="${safe(date)}"></label>
+        ${db.staff.map(s=>`<div class="spot"><b>${safe(s.name)}</b> (${safe(s.spot||'—')})
+          <select data-attendance-employee="${safe(s.id)}">
+            <option value="Present">Present</option>
+            <option value="Absent">Absent</option>
+            <option value="Half Day">Half Day</option>
+            <option value="Leave">Leave</option>
+          </select></div>`).join('')}
+        <button class="save" id="saveAttendance" type="button">Save Attendance</button>
+      </div>`;
+    }
+  }
+
+  /* ---- 8. MONTHLY BUSINESS REPORTS & PROFIT ---- */
+  if(current==='reports'){
+    const month=document.getElementById('reportMonth')?.value||thisMonth;
+    const pr=profitFor(month);
+    const purchases=monthRecords('purchases',month), sales=monthRecords('sales',month), payments=monthRecords('payments',month), expenses=monthRecords('expenses',month), waste=monthRecords('wastage',month), mAtt=monthRecords('attendance',month), opening=openingFor(month);
+    const petrolCO = expenseCashOnline(expenses.filter(x=>x.category==='Petrol'));
+    const otherCO = expenseCashOnline(expenses.filter(x=>x.category==='Other Expenses'));
+    const totalExpCO = expenseCashOnline(expenses);
+    const payCO = paymentTotals(payments);
+
+    h=`<div class="card"><h3>Monthly Business Report & Profit (19-Point Summary)</h3>
+      <label class="field">Select Month<input type="month" id="reportMonth" value="${safe(month)}"></label>
+      ${table([
+        ['1. Total Purchase Quantity', sum(purchases,'qty')+' coconuts'],
+        ['2. Total Purchase Cost', money(sum(purchases,'cost'))],
+        ['3. Spot-wise Distribution', `Spot 1: ${sum(purchases,'spot1')} | Spot 2: ${sum(purchases,'spot2')} | Spot 3: ${sum(purchases,'spot3')}`],
+        ['4. Spot-wise Sales Quantity', ['Spot 1','Spot 2','Spot 3'].map(s=>`${s}: ${sum(sales.filter(x=>x.spot===s),'qty')}`).join(' | ')],
+        ['5. Spot-wise Sales Amount (Partners)', ['Spot 1','Spot 2','Spot 3'].map(s=>`${s}: ${money(sum(sales.filter(x=>x.spot===s),'amount'))}`).join(' | ')],
+        ['6. Spot-wise Remaining Stock', `Spot 1: ${getSpotStock('Spot 1')} | Spot 2: ${getSpotStock('Spot 2')} | Spot 3: ${getSpotStock('Spot 3')}`],
+        ['7. Central Remaining Stock', getCentralStock()+' coconuts'],
+        ['8. Attendance Summary', `Present: ${mAtt.filter(a=>a.status==='Present').length} | Absent: ${mAtt.filter(a=>a.status==='Absent').length} | Half Day: ${mAtt.filter(a=>a.status==='Half Day').length} | Leave: ${mAtt.filter(a=>a.status==='Leave').length}`],
+        ['9. Employee-wise Attendance', db.staff.length+' employees tracked (see Staff tab)'],
+        ['10. Monthly Salary Expenses (Partners)', money(pr.salary)],
+        ['11. Petrol Expenses (Cash / Online)', `${money(petrolCO.cash)} / ${money(petrolCO.online)}`],
+        ['12. Other Tempo Expenses (Cash / Online)', `${money(otherCO.cash)} / ${money(otherCO.online)}`],
+        ['13. Total Cash Expenses', money(totalExpCO.cash)],
+        ['14. Total Online Expenses', money(totalExpCO.online)],
+        ['15. Grand Total Expenses', money(totalExpCO.total)],
+        ['16. Payments Received (Cash / Online)', `${money(payCO.cash)} / ${money(payCO.online)} (Total: ${money(payCO.total)})`],
+        ['17. Total Sales', money(pr.salesAmount)],
+        ['18. Estimated Profit', pr.missing.length?'Pending missing data below':money(pr.profit)],
+        ['19. Monthly Stock Summary', `Opening: ${opening?opening.qty:0} | Purchased: ${sum(purchases,'qty')} | Sold: ${sum(sales,'qty')} | Wastage: ${sum(waste,'qty')} | Closing: ${pr.closingQty}`]
+      ],['Report Metric','Value'])}
+
+      ${pr.missing.length?`<div class="status warn"><b>Final Profit is not available.</b><br>Complete these items first:<ul>${pr.missing.map(x=>`<li>${safe(x)}</li>`).join('')}</ul></div>`:`<div class="status good"><b>Final Profit: ${money(pr.profit)}</b></div>`}
+      <label class="field"><input type="checkbox" id="completeMonth" ${pr.confirmed?'checked':''}> I confirm that all purchases, sales, transport, wastage, salaries and other expenses for this month have been entered and checked.</label>
+      <div class="actions"><button class="save" id="saveMonthComplete">Save Confirmation</button><button data-csv="all">Export Monthly CSV</button></div>
+    </div>`;
+  }
+
+  /* ---- 9. BACKUP & EXPORT ---- */
+  if(current==='data'){
+    h=`<div class="card"><h3>Data Backup & Restore</h3>
+      <div class="actions">
+        <button class="save" id="backup">Download Full Backup (JSON)</button>
+        <label class="field">Restore from JSON Backup<input id="restoreFile" type="file" accept=".json,application/json"></label>
+      </div>
+    </div>
+    <div class="card"><h3>CSV Export</h3>
+      <div class="actions">
+        <button class="save" data-csv="all">Export All Records (CSV)</button>
+        ${['purchases','sales','payments','expenses','attendance','wastage','staff'].map(k=>`<button data-csv="${k}">Export ${k} CSV</button>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  p.innerHTML=h;
+
+  /* ---- LIVE FORM PREVIEWS ---- */
+  if(current==='purchase'){
+    const calcP=()=>{
+      const q=Number(document.getElementById('qty')?.value||0);
+      const s1=Number(document.getElementById('spot1')?.value||0);
+      const s2=Number(document.getElementById('spot2')?.value||0);
+      const s3=Number(document.getElementById('spot3')?.value||0);
+      const c=document.getElementById('previewCentral');
+      if(c) c.textContent = q-s1-s2-s3;
+      const cp=Number(document.getElementById('cashPaid')?.value||0);
+      const op=Number(document.getElementById('onlinePaid')?.value||0);
+      const pt=document.getElementById('previewPayTotal');
+      if(pt) pt.textContent = money(cp+op);
+    };
+    ['qty','spot1','spot2','spot3','cashPaid','onlinePaid'].forEach(i=>{const el=document.getElementById(i);if(el)el.oninput=calcP});
+  }
+
+  /* ---- FORM SUBMISSIONS ---- */
+  const form=(fid,fn)=>{const f=document.getElementById(fid);if(f)f.onsubmit=e=>{e.preventDefault();try{fn(new FormData(f))}catch(err){alert(err.message||'Could not save.')}}};
+  form('purchase',f=>{
+    const qty=+f.get('qty'), cost=+f.get('cost'), transport=+f.get('transport');
+    const spot1=+f.get('spot1'), spot2=+f.get('spot2'), spot3=+f.get('spot3');
+    const cashPaid=+f.get('cashPaid'), onlinePaid=+f.get('onlinePaid');
+    if(qty<=0||cost<0||transport<0)return alert('Enter valid quantity and costs.');
+    if(spot1+spot2+spot3>qty)return alert('Total Spot Distribution cannot exceed Total Purchase Quantity.');
+    db.purchases.push({date:f.get('date'),qty,cost,transport,spot1,spot2,spot3,cashPaid,onlinePaid,supplier:f.get('supplier')});
+    persist();
+  });
+  form('sale',f=>{
+    const spot=f.get('spot'), qty=+f.get('qty'), amount=isPartner()?+f.get('amount'):0;
+    if(qty<=0||amount<0)return alert('Enter valid quantity and amount.');
+    const spotAvail=getSpotStock(spot);
+    if(qty>spotAvail)return alert(`Not enough stock at ${spot}. Available stock: ${spotAvail}`);
+    db.sales.push({date:f.get('date'),spot,qty,amount});
+    persist();
+  });
+  form('payment',f=>{
+    const date=f.get('paymentDate'), spot=f.get('spot'), note=f.get('note')||'', cash=Number(f.get('cashAmount')||0), online=Number(f.get('onlineAmount')||0);
+    if(!date||cash+online<=0)return alert('Enter a valid date and positive payment amount.');
+    if(cash>0)db.payments.push({date,spot,mode:'Cash',amount:cash,note});
+    if(online>0)db.payments.push({date,spot,mode:'Online (UPI/GPay)',amount:online,note});
+    persist();
+  });
+  form('wastage',f=>{
+    const qty=+f.get('qty');
+    if(qty<=0||qty>availableStock())return alert('Enter a valid wastage quantity within available stock.');
+    db.wastage.push({date:f.get('date'),spot:f.get('spot'),qty,reason:f.get('reason')});
+    persist();
+  });
+  form('expense',f=>{
+    const cashAmount=Number(f.get('cashAmount')||0), onlineAmount=Number(f.get('onlineAmount')||0);
+    if(cashAmount+onlineAmount<=0)return alert('Enter a valid Cash or Online amount.');
+    db.expenses.push({date:f.get('date'),category:f.get('category'),description:f.get('description'),cashAmount,onlineAmount,amount:cashAmount+onlineAmount});
+    persist();
+  });
+  form('addEmployee',f=>{
+    const name=String(f.get('employeeName')||'').trim(), salary=Number(f.get('employeeSalary')), spot=f.get('employeeSpot');
+    if(!name||salary<0)return alert('Enter valid name and salary.');
+    db.staff.push({id:id(),name,salary,spot});
+    persist();
+  });
+  form('opening',f=>{
+    const month=f.get('month'), qty=Number(f.get('openingQty')), value=Number(f.get('openingValue'));
+    if(!month||qty<0||value<0)return alert('Enter valid opening stock.');
+    db.stockOpenings[month]={qty,value,updatedAt:new Date().toISOString()};
+    persist();
+  });
+
+  ['purchaseDate','salesDate','paymentsDate','stockDate','expenseDate','attendanceDate'].forEach(fid=>{
+    const el=document.getElementById(fid);if(el)el.onchange=()=>{selectedDate=el.value||selectedDate;render()};
+  });
+  const saveAtt=document.getElementById('saveAttendance');
+  if(saveAtt)saveAtt.onclick=()=>{
+    const date=document.getElementById('attendanceDate').value;
+    const records=[...document.querySelectorAll('[data-attendance-employee]')].map(el=>{
+      const emp=db.staff.find(s=>String(s.id)===el.dataset.attendanceEmployee);
+      return {employeeId:emp?.id,employeeName:emp?.name||'Employee',date,status:el.value};
+    });
+    db.attendance=db.attendance.filter(a=>!(a.date===date&&records.some(r=>String(r.employeeId)===String(a.employeeId))));
+    db.attendance.push(...records);
+    persist();
+  };
+  if(current==='staff'){
+    const date=document.getElementById('attendanceDate')?.value;
+    document.querySelectorAll('[data-attendance-employee]').forEach(el=>{
+      const a=db.attendance.find(x=>x.date===date&&String(x.employeeId)===el.dataset.attendanceEmployee);
+      if(a)el.value=a.status;
+    });
+  }
+  document.querySelectorAll('[data-emp-detail]').forEach(b=>b.onclick=()=>{selectedEmpDetailId=b.dataset.empDetail;render()});
+  const closeEmp=document.getElementById('closeEmpDetail');if(closeEmp)closeEmp.onclick=()=>{selectedEmpDetailId=null;render()};
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editRecord(b.dataset.edit,Number(b.dataset.index)));
+  document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.delete,Number(b.dataset.index)));
+  document.querySelectorAll('[data-opening-edit]').forEach(b=>b.onclick=()=>{const m=b.dataset.openingEdit,o=db.stockOpenings[m];const q=prompt('Opening qty for '+m,o.qty);if(q===null)return;const v=prompt('Opening value (₹) for '+m,o.value);if(v===null)return;db.stockOpenings[m]={qty:Number(q),value:Number(v),updatedAt:new Date().toISOString()};persist()});
+  document.querySelectorAll('[data-opening-delete]').forEach(b=>b.onclick=()=>{const m=b.dataset.openingDelete;if(confirm('Delete opening stock for '+m+'?')){delete db.stockOpenings[m];persist()}});
+  const rm=document.getElementById('reportMonth');if(rm)rm.onchange=()=>render();
+  const cm=document.getElementById('saveMonthComplete');if(cm)cm.onclick=()=>{const m=document.getElementById('reportMonth').value;db.meta.monthlyComplete=db.meta.monthlyComplete||{};if(document.getElementById('completeMonth').checked)db.meta.monthlyComplete[m]=true;else delete db.meta.monthlyComplete[m];persist()};
+  const backup=document.getElementById('backup');if(backup)backup.onclick=()=>download('coconut-business-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(db,null,2),'application/json');
+  const restore=document.getElementById('restoreFile');if(restore)restore.onchange=async()=>{const file=restore.files[0];if(!file)return;try{const inc=JSON.parse(await file.text());if(!confirm('Replace all current records with this backup?'))return;db={...blank(),...inc};persist();alert('Backup restored.')}catch(e){alert('Invalid backup file.')}};
+  document.querySelectorAll('[data-csv]').forEach(b=>b.onclick=()=>exportCsv(b.dataset.csv));
 }
+
 function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
 function exportCsv(which){
- const defs={
- purchases:['date','qty','cost','transport','supplier'],sales:['date','spot','qty','amount'],payments:['date','spot','mode','note','amount'],expenses:['date','category','description','amount'],attendance:['date','employeeName','employeeId','status'],wastage:['date','qty','reason'],staff:['id','name','salary']
- };
- let rows=[];
- const types=which==='all'?Object.keys(defs):[which];
- for(const type of types){for(const x of db[type]||[])rows.push([type,...defs[type].map(k=>x[k]??'')])}
- const headers=['Record type',...([...new Set(types.flatMap(t=>defs[t]||[]))])];
- const body=rows.map(r=>{const obj={};(defs[r[0]]||[]).forEach((k,i)=>obj[k]=r[i+1]);return [r[0],...headers.slice(1).map(k=>obj[k]??'')]});
- download('coconut-business-'+which+'.csv','\ufeff'+[headers,...body].map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv;charset=utf-8');
+  const defs={
+    purchases:['date','qty','cost','transport','spot1','spot2','spot3','cashPaid','onlinePaid','supplier'],
+    sales:['date','spot','qty','amount'],
+    payments:['date','spot','mode','note','amount'],
+    expenses:['date','category','description','cashAmount','onlineAmount','amount'],
+    attendance:['date','employeeName','employeeId','status'],
+    wastage:['date','spot','qty','reason'],
+    staff:['id','name','salary','spot']
+  };
+  let rows=[];
+  const types=which==='all'?Object.keys(defs):[which];
+  for(const type of types){for(const x of db[type]||[])rows.push([type,...defs[type].map(k=>x[k]??'')])}
+  const headers=['Record type',...([...new Set(types.flatMap(t=>defs[t]||[]))])];
+  const body=rows.map(r=>{const obj={};(defs[r[0]]||[]).forEach((k,i)=>obj[k]=r[i+1]);return [r[0],...headers.slice(1).map(k=>obj[k]??'')]});
+  download('coconut-business-'+which+'.csv','\ufeff'+[headers,...body].map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv;charset=utf-8');
 }
-document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{current=b.dataset.page;editingPaymentIndex=null;render()});
+
+document.getElementById('roleSelect').onchange=e=>{role=e.target.value;render()};
 render();
-</script></body></html>
+</script>
+</body>
+</html>
