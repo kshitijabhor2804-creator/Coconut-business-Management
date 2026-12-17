@@ -811,7 +811,7 @@ function render(){
 
       ${pr.missing.length?`<div class="status warn"><b>Final Profit is not available.</b><br>Complete these items first:<ul>${pr.missing.map(x=>`<li>${safe(x)}</li>`).join('')}</ul></div>`:`<div class="status good"><b>Final Profit: ${money(pr.profit)}</b></div>`}
       <label class="field"><input type="checkbox" id="completeMonth" ${pr.confirmed?'checked':''}> I confirm that all purchases, sales, transport, wastage, salaries and other expenses for this month have been entered and checked.</label>
-      <div class="actions"><button class="save" id="saveMonthComplete">Save Confirmation</button><button id="excelMonthlyReport" type="button">Export All Reports to Excel</button></div>
+      <div class="actions"><button class="save" id="saveMonthComplete">Save Confirmation</button><button data-csv="all">Export Monthly CSV</button></div>
     </div>`;
   }
 
@@ -819,15 +819,14 @@ function render(){
   if(current==='data'){
     h=`<div class="card"><h3>Data Backup & Restore</h3>
       <div class="actions">
-        <button class="save" id="backup">Download Full Backup (JSON)</button>
-        <button class="save" id="excelAll">Export All Reports to Excel (.xls)</button>
+        <button class="save" id="backup">Download Full Backup (JSON)</button><button class="save" id="excelAll">Export All Reports to Excel</button>
         <label class="field">Restore from JSON Backup<input id="restoreFile" type="file" accept=".json,application/json"></label>
       </div>
     </div>
-    <div class="card"><h3>Excel Export (Individual Sheets)</h3>
+    <div class="card"><h3>CSV Export</h3>
       <div class="actions">
-        <button class="save" data-excel="all">Export All Records (Excel)</button>
-        ${['purchases','sales','payments','expenses','attendance','wastage','familyDistributions','staff'].map(k=>`<button data-excel="${k}">Export ${k} (Excel)</button>`).join('')}
+        <button class="save" data-csv="all">Export All Records (CSV)</button>
+        ${['purchases','sales','payments','expenses','attendance','wastage','familyDistributions','staff'].map(k=>`<button data-csv="${k}">Export ${k} CSV</button>`).join('')}
       </div>
     </div>`;
   }
@@ -992,71 +991,14 @@ function render(){
   const rm=document.getElementById('reportMonth');if(rm)rm.onchange=()=>render();
   const cm=document.getElementById('saveMonthComplete');if(cm)cm.onclick=()=>{const m=document.getElementById('reportMonth').value;db.meta.monthlyComplete=db.meta.monthlyComplete||{};if(document.getElementById('completeMonth').checked)db.meta.monthlyComplete[m]=true;else delete db.meta.monthlyComplete[m];persist()};
   const excelAll=document.getElementById('excelAll');if(excelAll)excelAll.onclick=exportExcelWorkbook;
-  const excelMonthlyReport=document.getElementById('excelMonthlyReport');if(excelMonthlyReport)excelMonthlyReport.onclick=exportExcelWorkbook;
   const backup=document.getElementById('backup');if(backup)backup.onclick=()=>download('coconut-business-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(db,null,2),'application/json');
   const restore=document.getElementById('restoreFile');if(restore)restore.onchange=async()=>{const file=restore.files[0];if(!file)return;try{const inc=JSON.parse(await file.text());if(!confirm('Replace all current records with this backup?'))return;db={...blank(),...inc};normalizeBatchNames();persist();alert('Backup restored.')}catch(e){alert('Invalid backup file.')}};
-  document.querySelectorAll('[data-excel]').forEach(b=>b.onclick=()=>exportExcelSingle(b.dataset.excel));
-}
-
-function escXml(v){
-  return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
-}
-function excelSheet(name,headers,rows){
-  return `<Worksheet ss:Name="${escXml(name)}"><Table><Row>${headers.map(h=>`<Cell><Data ss:Type="String">${escXml(h)}</Data></Cell>`).join('')}</Row>${rows.map(r=>`<Row>${r.map(v=>`<Cell><Data ss:Type="${typeof v==='number'&&Number.isFinite(v)?'Number':'String'}">${escXml(v)}</Data></Cell>`).join('')}</Row>`).join('')}</Table></Worksheet>`;
-}
-
-function exportExcelSingle(which){
-  if(which==='all'){exportExcelWorkbook();return;}
-  const defs={
-    purchases:{
-      sheet:'Purchases',
-      headers:['Date','Batch ID','Quantity','Purchase Cost','Transport','Spot 1','Spot 2','Spot 3','Cash Paid','Online Paid','Supplier'],
-      cols:['date','batchId','qty','cost','transport','spot1','spot2','spot3','cashPaid','onlinePaid','supplier']
-    },
-    sales:{
-      sheet:'Sales',
-      headers:['Date','Spot','Batch ID','Quantity','Sale Type','Selling Rate','Sales Amount'],
-      cols:['date','spot','batchId','qty','saleType','unitRate','amount']
-    },
-    payments:{
-      sheet:'Payments',
-      headers:['Date','Spot / Account','Mode','Note','Amount'],
-      cols:['date','spot','mode','note','amount']
-    },
-    expenses:{
-      sheet:'Expenses',
-      headers:['Date','Category','Description','Cash Amount','Online Amount','Total Amount'],
-      cols:['date','category','description','cashAmount','onlineAmount','amount']
-    },
-    attendance:{
-      sheet:'Attendance',
-      headers:['Date','Employee Name','Employee ID','Status'],
-      cols:['date','employeeName','employeeId','status']
-    },
-    wastage:{
-      sheet:'Wastage',
-      headers:['Date','Spot / Central','Quantity','Reason'],
-      cols:['date','spot','qty','reason']
-    },
-    familyDistributions:{
-      sheet:'Family Distributions',
-      headers:['Date','Spot / Central','Batch ID','Quantity','Note'],
-      cols:['date','spot','batchId','qty','note']
-    },
-    staff:{
-      sheet:'Staff',
-      headers:['Employee ID','Name','Monthly Salary','Assigned Spot'],
-      cols:['id','name','salary','spot']
-    }
-  };
-  const def=defs[which];
-  if(!def)return;
-  const rows=(db[which]||[]).map(x=>def.cols.map(k=>x[k]??''));
-  const xml=`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${excelSheet(def.sheet,def.headers,rows)}</Workbook>`;
-  download('coconut-business-'+which+'-'+new Date().toISOString().slice(0,10)+'.xls',xml,'application/vnd.ms-excel;charset=utf-8');
+  document.querySelectorAll('[data-csv]').forEach(b=>b.onclick=()=>exportCsv(b.dataset.csv));
 }
 
 function exportExcelWorkbook(){
+  const escXml=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+  const sheet=(name,headers,rows)=>`<Worksheet ss:Name="${escXml(name)}"><Table><Row>${headers.map(h=>`<Cell><Data ss:Type="String">${escXml(h)}</Data></Cell>`).join('')}</Row>${rows.map(r=>`<Row>${r.map(v=>`<Cell><Data ss:Type="${typeof v==='number'&&Number.isFinite(v)?'Number':'String'}">${escXml(v)}</Data></Cell>`).join('')}</Row>`).join('')}</Table></Worksheet>`;
   const purchases=db.purchases.map(p=>[p.date,p.batchId,p.supplier,p.qty,p.cost,p.transport,(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)),p.spot1,p.spot2,p.spot3]);
   const sales=db.sales.map(x=>[x.date,x.spot,x.batchId||'Legacy/FIFO',x.qty,x.saleType||'normal',x.unitRate??(Number(x.qty)?Number(x.amount||0)/Number(x.qty):0),x.amount]);
   const family=db.familyDistributions.map(x=>[x.date,x.spot,x.batchId,x.qty,x.note||'',Number(x.qty||0)*batchCost(x.batchId)]);
@@ -1068,11 +1010,30 @@ function exportExcelWorkbook(){
   const expenses=db.expenses.map(x=>[x.date,x.category,x.description||'',x.cashAmount??x.amount??0,x.onlineAmount??0,Number(x.cashAmount??x.amount??0)+Number(x.onlineAmount??0)]);
   const waste=db.wastage.map(x=>[x.date,x.spot||'Central',x.batchId||'Legacy/FIFO',x.qty,x.reason||'']);
   const payments=db.payments.map(x=>[x.date,x.spot,x.mode,x.note||'',x.amount]);
-  const xml=`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${excelSheet('Daily Summary',['Date','Purchased Qty','Purchase Cost','Sold Qty','Sales Revenue','Batch COGS','Batch Gross Profit','Family Qty','Wastage Qty'],daily)}${excelSheet('Purchase Register',['Date','Batch','Supplier','Quantity','Purchase Cost','Transport','Landed Cost/Coconut','Spot 1','Spot 2','Spot 3'],purchases)}${excelSheet('Sales Register',['Date','Spot','Batch','Quantity','Sale Type','Selling Rate/Coconut','Sales Amount'],sales)}${excelSheet('Batch-wise Stock',['Location','Batch','Purchase Date','Remaining Qty','Cost/Coconut','Remaining Stock Value'],stock)}${excelSheet('Family Distribution',['Date','Location','Batch','Quantity','Note','Cost Value'],family)}${excelSheet('Wastage Register',['Date','Location','Batch','Quantity','Reason'],waste)}${excelSheet('Spot-wise Stock',['Spot','Remaining Stock','Sold Qty','Family Qty','Wastage Qty'],spots)}${excelSheet('Expenses',['Date','Category','Description','Cash','Online','Total'],expenses)}${excelSheet('Payments',['Date','Account/Spot','Mode','Note','Amount'],payments)}${excelSheet('Monthly Profit',['Month','Purchase Qty','Purchase Cost','Sales Qty','Sales Revenue','COGS (existing monthly method)','Salary','Other Expenses','Estimated Profit','Review Notes'],monthly)}</Workbook>`;
+  const xml=`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet('Daily Summary',['Date','Purchased Qty','Purchase Cost','Sold Qty','Sales Revenue','Batch COGS','Batch Gross Profit','Family Qty','Wastage Qty'],daily)}${sheet('Purchase Register',['Date','Batch','Supplier','Quantity','Purchase Cost','Transport','Landed Cost/Coconut','Spot 1','Spot 2','Spot 3'],purchases)}${sheet('Sales Register',['Date','Spot','Batch','Quantity','Sale Type','Selling Rate/Coconut','Sales Amount'],sales)}${sheet('Batch-wise Stock',['Location','Batch','Purchase Date','Remaining Qty','Cost/Coconut','Remaining Stock Value'],stock)}${sheet('Family Distribution',['Date','Location','Batch','Quantity','Note','Cost Value'],family)}${sheet('Wastage Register',['Date','Location','Batch','Quantity','Reason'],waste)}${sheet('Spot-wise Stock',['Spot','Remaining Stock','Sold Qty','Family Qty','Wastage Qty'],spots)}${sheet('Expenses',['Date','Category','Description','Cash','Online','Total'],expenses)}${sheet('Payments',['Date','Account/Spot','Mode','Note','Amount'],payments)}${sheet('Monthly Profit',['Month','Purchase Qty','Purchase Cost','Sales Qty','Sales Revenue','COGS (existing monthly method)','Salary','Other Expenses','Estimated Profit','Review Notes'],monthly)}</Workbook>`;
   download('coconut-business-reports-'+new Date().toISOString().slice(0,10)+'.xls',xml,'application/vnd.ms-excel;charset=utf-8');
 }
 
 function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
+function exportCsv(which){
+  const defs={
+    purchases:['date','batchId','qty','cost','transport','spot1','spot2','spot3','cashPaid','onlinePaid','supplier'],
+    sales:['date','spot','batchId','qty','saleType','unitRate','amount'],
+    payments:['date','spot','mode','note','amount'],
+    expenses:['date','category','description','cashAmount','onlineAmount','amount'],
+    attendance:['date','employeeName','employeeId','status'],
+    wastage:['date','spot','qty','reason'],
+    familyDistributions:['date','spot','batchId','qty','note'],
+    staff:['id','name','salary','spot']
+  };
+  let rows=[];
+  const types=which==='all'?Object.keys(defs):[which];
+  for(const type of types){for(const x of db[type]||[])rows.push([type,...defs[type].map(k=>x[k]??'')])}
+  const headers=['Record type',...([...new Set(types.flatMap(t=>defs[t]||[]))])];
+  const body=rows.map(r=>{const obj={};(defs[r[0]]||[]).forEach((k,i)=>obj[k]=r[i+1]);return [r[0],...headers.slice(1).map(k=>obj[k]??'')]});
+  download('coconut-business-'+which+'.csv','\ufeff'+[headers,...body].map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv;charset=utf-8');
+}
 
 document.getElementById('roleSelect').onchange=e=>{role=e.target.value;render()};
 render();
