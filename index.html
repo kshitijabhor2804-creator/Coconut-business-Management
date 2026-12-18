@@ -374,12 +374,16 @@ const specs={
   expense:{bucket:'expenses',fields:[['date','Date','date'],['category','Category','select'],['description','Description','text'],['cashAmount','Cash Amount (₹)','number'],['onlineAmount','Online Amount (₹)','number']],label:'expense'},
   wastage:{bucket:'wastage',fields:[['date','Date','date'],['spot','Spot / Central','select'],['batchId','Batch','text'],['qty','Wasted coconuts','number'],['reason','Reason','text']],label:'wastage'},
   attendance:{bucket:'attendance',fields:[['date','Date','date'],['employeeName','Employee','text'],['status','Status','select']],label:'attendance'},
-  staff:{bucket:'staff',fields:[['name','Employee name','text'],['salary','Monthly salary (₹)','number'],['spot','Assigned Spot','select']],label:'employee'}
+  staff:{bucket:'staff',fields:[['name','Employee name','text'],['salary','Monthly salary (₹)','number'],['spot','Assigned Spot','select']],label:'employee'},
+  familyDistribution:{bucket:'familyDistributions',fields:[['date','Date','date'],['spot','Location','select'],['batchId','Purchase Batch','text'],['qty','Quantity given','number'],['note','Recipient / Note','text']],label:'family distribution'},
+  attendance:{bucket:'attendance',fields:[['date','Date','date'],['employeeName','Employee','text'],['status','Status','select']],label:'attendance'},
+  stockAdjustment:{bucket:'stockAdjustments',fields:[['date','Date','date'],['direction','Direction (in/out)','text'],['qty','Quantity','number'],['note','Note','text']],label:'stock adjustment'}
 };
 
 function editRecord(type,index){
-  if(type==='distribution'){const row=db.distributions[index];if(!row)return;const date=prompt('Date',row.date);if(date===null)return;const qtyGiven=Number(prompt('Quantity given',row.qtyGiven));const qtySold=Number(prompt('Quantity sold',row.qtySold));const amount=Number(prompt('Money received',row.amount));if(!date||qtyGiven<=0||qtySold<0||qtySold>qtyGiven||amount<0)return alert('Invalid values');Object.assign(row,{date,qtyGiven,qtySold,amount});persist();return;}
-  const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
+  if(!isPartner())return alert('Partner access required.');
+  if(type==='distribution'){const row=db.distributions[index];if(!row)return;const date=prompt('Date',row.date);if(date===null)return;const spot=prompt('Spot',row.spot);if(spot===null)return;const batchId=prompt('Batch',row.batchId||'');if(batchId===null)return;const qtyGiven=Number(prompt('Quantity given',row.qtyGiven));const qtySold=Number(prompt('Quantity sold',row.qtySold));const amount=Number(prompt('Money received',row.amount));const note=prompt('Note',row.note||'');if(!date||qtyGiven<=0||qtySold<0||qtySold>qtyGiven||amount<0)return alert('Invalid values');Object.assign(row,{date,spot,batchId,qtyGiven,qtySold,amount,note});persist();return;}
+  const spec=specs[type],row=db[spec.bucket]?.[index];if(!spec||!row)return;
   const vals={...row};
   for(const [key,label,kind] of spec.fields){
     let v=vals[key]??'';
@@ -387,6 +391,7 @@ function editRecord(type,index){
     else if(key==='mode'){v=prompt('Mode (Cash or Online (UPI/GPay))',v);if(v===null)return}
     else if(key==='category'){v=prompt('Category (Petrol, Other Expenses, Salary, Transport, Rent, Maintenance, Utilities, Other)',v);if(v===null)return}
     else if(key==='status'){v=prompt('Status (Present, Absent, Half Day, Leave)',v);if(v===null)return}
+    else if(key==='spot'){v=prompt('Location / Spot',v);if(v===null)return}
     else {v=prompt(label,v);if(v===null)return}
     if(kind==='number'){v=Number(v);if(!Number.isFinite(v)||v<0)return alert('Enter a valid non-negative number.')}
     vals[key]=v;
@@ -397,11 +402,17 @@ function editRecord(type,index){
   if(type==='expense'){
     vals.amount = Number(vals.cashAmount||0)+Number(vals.onlineAmount||0);
   }
+  if(type==='attendance'){
+    const emp=db.staff.find(x=>String(x.id)===String(row.employeeId));
+    vals.employeeId=row.employeeId;
+    if(emp && vals.employeeName!==emp.name) vals.employeeName=vals.employeeName||emp.name;
+  }
   db[spec.bucket][index]=vals;persist();
 }
 function deleteRecord(type,index){
+  if(!isPartner())return alert('Partner access required.');
   if(type==='distribution'){if(confirm('Delete this distribution entry?')){db.distributions.splice(index,1);persist()}return;}
-  const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
+  const spec=specs[type],row=db[spec.bucket]?.[index];if(!spec||!row)return;
   if(confirm(`Delete this ${spec.label} record? This cannot be undone unless you have a backup.`)){db[spec.bucket].splice(index,1);persist()}
 }
 function history(type,dateId,cols,heads){
@@ -444,6 +455,32 @@ function multiBatchRowsHtml(spot, dt){
       ${isPartner()?`<div class="spot" style="margin:0"><div class="muted">Batch Amount</div><div class="big multi-sale-amt" data-idx="${idx}">₹0</div></div>`:''}
     </div>
   </div>`).join('');
+}
+
+function allRecordsManagerHtml(){
+  const types=[['purchase','purchases'],['sale','sales'],['payment','payments'],['expense','expenses'],['wastage','wastage'],['familyDistribution','familyDistributions'],['distribution','distributions'],['attendance','attendance'],['staff','staff'],['stockAdjustment','stockAdjustments']];
+  const rows=[];
+  for(const [type,bucket] of types){
+    (db[bucket]||[]).forEach((x,i)=>{
+      const summary=type==='purchase'?`${x.qty||0} coconuts · ${money(x.cost)} · ${x.supplier||''}`:
+        type==='sale'?`${x.qty||0} sold · ${money(x.amount)} · ${x.spot||''}`:
+        type==='payment'?`${money(x.amount)} · ${x.mode||''} · ${x.spot||''}`:
+        type==='expense'?`${x.category||''} · ${money(x.amount??(Number(x.cashAmount||0)+Number(x.onlineAmount||0)))}`:
+        type==='wastage'?`${x.qty||0} wasted · ${x.spot||'Central'} · ${x.reason||''}`:
+        type==='familyDistribution'?`${x.qty||0} given · ${x.spot||''} · ${x.note||''}`:
+        type==='distribution'?`${x.qtyGiven||0} given / ${x.qtySold||0} sold · ${x.spot||''}`:
+        type==='attendance'?`${x.employeeName||''} · ${x.status||''}`:
+        type==='staff'?`${x.name||''} · ${money(x.salary)} · ${x.spot||''}`:
+        `${x.direction||''} · ${x.qty||0} · ${x.note||''}`;
+      rows.push(`<tr><td>${safe(type)}</td><td>${safe(x.date||'—')}</td><td>${safe(summary)}</td><td>${actionButtons(type,i)}</td></tr>`);
+    });
+  }
+  Object.keys(db.stockOpenings||{}).sort().forEach(m=>{
+    const x=db.stockOpenings[m];
+    rows.push(`<tr><td>Opening stock</td><td>${safe(m)}</td><td>${safe(`${x.qty||0} coconuts · ${money(x.value)}`)}</td><td><button class="editbtn smallbtn" data-opening-edit="${safe(m)}">Edit</button><button class="danger smallbtn" data-opening-delete="${safe(m)}">Delete</button></td></tr>`);
+  });
+  rows.sort((a,b)=>b.localeCompare(a));
+  return `<div class="card"><h3>All Records — Edit / Delete Any Entry</h3><p class="muted">This list includes records from every date, including older months. Editing or deleting an entry updates saved data and recalculates the app totals.</p>${rows.length?`<div class="scroll"><table><thead><tr><th>Section</th><th>Date / Month</th><th>Record details</th><th>Actions</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:'<p class="muted">No saved records yet.</p>'}</div>`;
 }
 
 function render(){
@@ -701,7 +738,7 @@ function render(){
         ${field('Recipient / Note','familyNote','text','',false)}
       </div><button class="save">Save Family Distribution</button></form>
       <h4>Family Distribution History (${selectedDate})</h4>
-      ${table(db.familyDistributions.filter(x=>x.date===selectedDate).map(x=>[safe(x.date),safe(x.spot),safe(x.batchId||'Unassigned'),x.qty,safe(x.note||'—')]),['Date','Location','Batch','Quantity','Note'])}
+      ${db.familyDistributions.map((x,i)=>({x,i})).sort((a,b)=>(b.x.date||'').localeCompare(a.x.date||'')).length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Location</th><th>Batch</th><th>Quantity</th><th>Note</th><th>Actions</th></tr></thead><tbody>${db.familyDistributions.map((x,i)=>({x,i})).sort((a,b)=>(b.x.date||'').localeCompare(a.x.date||'')).map(o=>`<tr><td>${safe(o.x.date)}</td><td>${safe(o.x.spot)}</td><td>${safe(o.x.batchId||'Unassigned')}</td><td>${o.x.qty}</td><td>${safe(o.x.note||'—')}</td><td>${actionButtons('familyDistribution',o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No family distribution entries for this date.</p>'}
     </div>
     <div class="card"><h3>Stock Date-wise History</h3>${dateFilter('stockDate')}
       <h4>Wastage History</h4>
@@ -781,7 +818,7 @@ function render(){
       if(emp){
         const empHistory = mAtt.filter(a=>String(a.employeeId)===String(emp.id)).sort((a,b)=>a.date.localeCompare(b.date));
         h+=`<div class="card"><h3>Date-wise Attendance for ${safe(emp.name)} (${thisMonth}) <button class="smallbtn" id="closeEmpDetail">Close</button></h3>
-          ${table(empHistory.map(x=>[safe(x.date),safe(x.status)]),['Date','Status'])}
+          ${empHistory.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>${empHistory.map(x=>({x,i:db.attendance.indexOf(x)})).map(o=>`<tr><td>${safe(o.x.date)}</td><td>${safe(o.x.status)}</td><td>${actionButtons('attendance',o.i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No attendance entries for this month.</p>'}
         </div>`;
       }
     }
@@ -853,7 +890,8 @@ function render(){
         <button class="save" data-csv="all">Export All Records (CSV)</button>
         ${['purchases','distributions','payments','expenses','attendance','wastage','familyDistributions','staff'].map(k=>`<button data-csv="${k}">Export ${k} CSV</button>`).join('')}
       </div>
-    </div>`;
+    </div>
+    ${allRecordsManagerHtml()}`;
   }
 
   p.innerHTML=h;
