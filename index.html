@@ -368,51 +368,82 @@ function profitFor(month){
 }
 
 const specs={
-  purchase:{bucket:'purchases',fields:[['date','Date','date'],['qty','Total Quantity','number'],['cost','Purchase cost (₹)','number'],['transport','Transport cost (₹)','number'],['cashPaid','Cash Payment (₹)','number'],['onlinePaid','Online Payment (₹)','number'],['supplier','Supplier','text']],label:'purchase'},
-  sale:{bucket:'sales',fields:[['date','Date','date'],['spot','Spot','select'],['batchId','Batch','text'],['qty','Quantity','number'],['unitRate','Rate per coconut (₹)','number'],['amount','Sales amount (₹)','number']],label:'sale'},
-  payment:{bucket:'payments',fields:[['date','Date','date'],['spot','Account / spot','select'],['mode','Mode','select'],['amount','Amount (₹)','number'],['note','Note','text']],label:'payment'},
+  purchase:{bucket:'purchases',fields:[['date','Date','date'],['qty','Total Quantity','number'],['cost','Purchase Cost (₹)','number'],['transport','Transport Cost (₹)','number'],['supplier','Supplier','text'],['cashPaid','Cash Payment (₹)','number'],['onlinePaid','Online Payment (₹)','number'],['spot1','Spot 1 Initial Allocation','number'],['spot2','Spot 2 Initial Allocation','number'],['spot3','Spot 3 Initial Allocation','number']],label:'purchase'},
+  sale:{bucket:'sales',fields:[['date','Date','date'],['spot','Spot','select'],['batchId','Batch','text'],['qty','Quantity Sold','number'],['saleType','Sale Type','select'],['unitRate','Rate per Coconut (₹)','number'],['amount','Sales Amount (₹)','number']],label:'sale'},
+  payment:{bucket:'payments',fields:[['date','Date','date'],['spot','Account / Spot','select'],['mode','Payment Mode','select'],['amount','Amount (₹)','number'],['note','Note / Reference','text']],label:'payment'},
   expense:{bucket:'expenses',fields:[['date','Date','date'],['category','Category','select'],['description','Description','text'],['cashAmount','Cash Amount (₹)','number'],['onlineAmount','Online Amount (₹)','number']],label:'expense'},
-  wastage:{bucket:'wastage',fields:[['date','Date','date'],['spot','Spot / Central','select'],['batchId','Batch','text'],['qty','Wasted coconuts','number'],['reason','Reason','text']],label:'wastage'},
-  attendance:{bucket:'attendance',fields:[['date','Date','date'],['employeeName','Employee','text'],['status','Status','select']],label:'attendance'},
-  staff:{bucket:'staff',fields:[['name','Employee name','text'],['salary','Monthly salary (₹)','number'],['spot','Assigned Spot','select']],label:'employee'},
-  familyDistribution:{bucket:'familyDistributions',fields:[['date','Date','date'],['spot','Location','select'],['batchId','Purchase Batch','text'],['qty','Quantity given','number'],['note','Recipient / Note','text']],label:'family distribution'},
-  attendance:{bucket:'attendance',fields:[['date','Date','date'],['employeeName','Employee','text'],['status','Status','select']],label:'attendance'},
-  stockAdjustment:{bucket:'stockAdjustments',fields:[['date','Date','date'],['direction','Direction (in/out)','text'],['qty','Quantity','number'],['note','Note','text']],label:'stock adjustment'}
+  wastage:{bucket:'wastage',fields:[['date','Date','date'],['spot','Location / Spot','select'],['batchId','Purchase Batch','text'],['qty','Wasted Coconuts','number'],['reason','Reason','text']],label:'wastage'},
+  attendance:{bucket:'attendance',fields:[['date','Date','date'],['employeeName','Employee Name','text'],['status','Attendance Status','select']],label:'attendance'},
+  staff:{bucket:'staff',fields:[['name','Employee Name','text'],['salary','Monthly Salary (₹)','number'],['spot','Assigned Spot','select']],label:'employee'},
+  familyDistribution:{bucket:'familyDistributions',fields:[['date','Date','date'],['spot','Location','select'],['batchId','Purchase Batch','text'],['qty','Quantity Given','number'],['note','Recipient / Note','text']],label:'family distribution'},
+  distribution:{bucket:'distributions',fields:[['date','Date','date'],['batchId','Purchase Batch','text'],['spot','Spot','select'],['qtyGiven','Quantity Given','number'],['qtySold','Quantity Sold','number'],['amount','Money Received (₹)','number'],['note','Wastage / Discount Note','text']],label:'batch distribution'},
+  stockAdjustment:{bucket:'stockAdjustments',fields:[['date','Date','date'],['direction','Direction','select'],['qty','Quantity','number'],['note','Note','text']],label:'stock adjustment'}
 };
 
 function editRecord(type,index){
   if(!isPartner())return alert('Partner access required.');
-  if(type==='distribution'){const row=db.distributions[index];if(!row)return;const date=prompt('Date',row.date);if(date===null)return;const spot=prompt('Spot',row.spot);if(spot===null)return;const batchId=prompt('Batch',row.batchId||'');if(batchId===null)return;const qtyGiven=Number(prompt('Quantity given',row.qtyGiven));const qtySold=Number(prompt('Quantity sold',row.qtySold));const amount=Number(prompt('Money received',row.amount));const note=prompt('Note',row.note||'');if(!date||qtyGiven<=0||qtySold<0||qtySold>qtyGiven||amount<0)return alert('Invalid values');Object.assign(row,{date,spot,batchId,qtyGiven,qtySold,amount,note});persist();return;}
-  const spec=specs[type],row=db[spec.bucket]?.[index];if(!spec||!row)return;
-  const vals={...row};
-  for(const [key,label,kind] of spec.fields){
-    let v=vals[key]??'';
-    if(key==='spot'){v=prompt(label+' (Spot 1, Spot 2, Spot 3, Central / Common account)',v);if(v===null)return}
-    else if(key==='mode'){v=prompt('Mode (Cash or Online (UPI/GPay))',v);if(v===null)return}
-    else if(key==='category'){v=prompt('Category (Petrol, Other Expenses, Salary, Transport, Rent, Maintenance, Utilities, Other)',v);if(v===null)return}
-    else if(key==='status'){v=prompt('Status (Present, Absent, Half Day, Leave)',v);if(v===null)return}
-    else if(key==='spot'){v=prompt('Location / Spot',v);if(v===null)return}
-    else {v=prompt(label,v);if(v===null)return}
-    if(kind==='number'){v=Number(v);if(!Number.isFinite(v)||v<0)return alert('Enter a valid non-negative number.')}
-    vals[key]=v;
-  }
-  if(type==='purchase' && (Number(vals.spot1||0)+Number(vals.spot2||0)+Number(vals.spot3||0))>Number(vals.qty||0)){
-    return alert('Total Spot Distribution cannot exceed Total Purchase Quantity.');
-  }
-  if(type==='expense'){
-    vals.amount = Number(vals.cashAmount||0)+Number(vals.onlineAmount||0);
-  }
-  if(type==='attendance'){
-    const emp=db.staff.find(x=>String(x.id)===String(row.employeeId));
-    vals.employeeId=row.employeeId;
-    if(emp && vals.employeeName!==emp.name) vals.employeeName=vals.employeeName||emp.name;
-  }
-  db[spec.bucket][index]=vals;persist();
+  const spec=specs[type];
+  if(!spec)return alert('This record type cannot be edited here.');
+  const row=db[spec.bucket]?.[index];if(!row)return;
+  document.getElementById('recordEditModal')?.remove();
+  const options={
+    spot:['Central','Spot 1','Spot 2','Spot 3','Common account','Common'],
+    mode:['Cash','Online (UPI/GPay)'],
+    category:['Petrol','Other Expenses','Salary','Transport','Rent','Maintenance','Utilities','Other'],
+    status:['Present','Absent','Half Day','Leave'],
+    saleType:['normal','discounted'],
+    direction:['in','out']
+  };
+  const modal=document.createElement('div');modal.id='recordEditModal';
+  modal.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px;';
+  const controls=spec.fields.map(([key,label,kind])=>{
+    const value=row[key]??(type==='expense'&&key==='cashAmount'?(row.amount||0):'');
+    let input='';
+    if(kind==='select'){
+      const list=options[key]||[String(value||'')].filter(Boolean);
+      if(value!==''&&!list.includes(String(value)))list.unshift(String(value));
+      input=`<select name="${key}" style="width:100%;padding:11px;border:1px solid #cbd9d0;border-radius:8px;background:white">${list.map(v=>`<option value="${safe(v)}" ${String(v)===String(value)?'selected':''}>${safe(v)}</option>`).join('')}</select>`;
+    }else{
+      const step=kind==='number'?' step="any" min="0"':'';
+      input=`<input name="${key}" type="${kind}" value="${safe(value)}"${step} style="width:100%;padding:11px;border:1px solid #cbd9d0;border-radius:8px">`;
+    }
+    return `<label style="display:block;font-weight:650;font-size:13px;margin:10px 0">${safe(label)}${input}</label>`;
+  }).join('');
+  modal.innerHTML=`<div style="background:white;border-radius:14px;padding:18px;width:min(620px,100%);max-height:90vh;overflow:auto;color:#172b24"><h3 style="margin:0 0 6px">Edit ${safe(spec.label)} — all fields</h3><p class="muted">Update any field below, then save the complete record.</p><form id="recordEditForm">${controls}<div class="actions" style="margin-top:16px"><button class="save" type="submit">Save All Changes</button><button type="button" id="cancelRecordEdit">Cancel</button></div></form></div>`;
+  document.body.appendChild(modal);
+  modal.querySelector('#cancelRecordEdit').onclick=()=>modal.remove();
+  modal.addEventListener('click',e=>{if(e.target===modal)modal.remove()});
+  modal.querySelector('#recordEditForm').onsubmit=e=>{
+    e.preventDefault();
+    const form=new FormData(e.currentTarget), updated={...row};
+    for(const [key,label,kind] of spec.fields){
+      let value=form.get(key)??'';
+      if(kind==='number'){
+        value=Number(value);
+        if(!Number.isFinite(value)||value<0){alert(`Enter a valid value for ${label}.`);return;}
+      }
+      updated[key]=value;
+    }
+    if(type==='purchase'){
+      const allocations=Number(updated.spot1||0)+Number(updated.spot2||0)+Number(updated.spot3||0);
+      if(allocations>Number(updated.qty||0)){alert('Spot allocations cannot exceed total purchase quantity.');return;}
+      updated.unitCost=(Number(updated.cost||0)+Number(updated.transport||0))/Math.max(1,Number(updated.qty||0));
+    }
+    if(type==='sale'){
+      updated.amount=Number(updated.amount||0);
+      if(!form.has('amount'))updated.amount=Number(updated.qty||0)*Number(updated.unitRate||0);
+    }
+    if(type==='expense')updated.amount=Number(updated.cashAmount||0)+Number(updated.onlineAmount||0);
+    if(type==='attendance')updated.employeeId=row.employeeId;
+    db[spec.bucket][index]=updated;
+    modal.remove();persist();
+  };
 }
+
 function deleteRecord(type,index){
   if(!isPartner())return alert('Partner access required.');
   if(type==='distribution'){if(confirm('Delete this distribution entry?')){db.distributions.splice(index,1);persist()}return;}
-  const spec=specs[type],row=db[spec.bucket]?.[index];if(!spec||!row)return;
+  const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
   if(confirm(`Delete this ${spec.label} record? This cannot be undone unless you have a backup.`)){db[spec.bucket].splice(index,1);persist()}
 }
 function history(type,dateId,cols,heads){
