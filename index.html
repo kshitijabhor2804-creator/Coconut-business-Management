@@ -1123,21 +1123,54 @@ function render(){
 }
 
 function exportExcelWorkbook(){
+  // Excel 2003 XML workbook: native multi-worksheet Excel format, with each
+  // report kept in its own independent columns. No external library required.
   const escXml=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
-  const sheet=(name,headers,rows)=>`<Worksheet ss:Name="${escXml(name)}"><Table><Row>${headers.map(h=>`<Cell><Data ss:Type="String">${escXml(h)}</Data></Cell>`).join('')}</Row>${rows.map(r=>`<Row>${r.map(v=>`<Cell><Data ss:Type="${typeof v==='number'&&Number.isFinite(v)?'Number':'String'}">${escXml(v)}</Data></Cell>`).join('')}</Row>`).join('')}</Table></Worksheet>`;
-  const purchases=db.purchases.map(p=>[p.date,p.batchId,p.supplier,p.qty,p.cost,p.transport,(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)),p.spot1,p.spot2,p.spot3]);
-  const sales=db.sales.map(x=>[x.date,x.spot,x.batchId||'Legacy/FIFO',x.qty,x.saleType||'normal',x.unitRate??(Number(x.qty)?Number(x.amount||0)/Number(x.qty):0),x.amount]);
-  const family=db.familyDistributions.map(x=>[x.date,x.spot,x.batchId,x.qty,x.note||'',Number(x.qty||0)*batchCost(x.batchId)]);
+  const cell=v=>{
+    const numeric=typeof v==='number' && Number.isFinite(v);
+    return `<Cell${numeric?' ss:StyleID="Number"':''}><Data ss:Type="${numeric?'Number':'String'}">${escXml(v)}</Data></Cell>`;
+  };
+  const sheet=(name,headers,rows)=>{
+    const colWidths=headers.map((h,i)=>Math.min(260,Math.max(90,String(h).length*8+22, ...rows.map(r=>String(r[i]??'').length*7+18))));
+    return `<Worksheet ss:Name="${escXml(name)}"><Table ss:DefaultColumnWidth="100">${colWidths.map(w=>`<Column ss:AutoFitWidth="1" ss:Width="${w}"/>`).join('')}<Row ss:StyleID="Header">${headers.map(cell).join('')}</Row>${rows.map(r=>`<Row>${headers.map((_,i)=>cell(r[i]??'')).join('')}</Row>`).join('')}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane><ActivePane>2</ActivePane><ProtectObjects>False</ProtectObjects><ProtectScenarios>False</ProtectScenarios></WorksheetOptions></Worksheet>`;
+  };
+  const purchases=db.purchases.map(p=>[p.date,p.batchId,p.supplier,p.qty,p.cost,p.transport,(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)),p.spot1,p.spot2,p.spot3,p.cashPaid||0,p.onlinePaid||0]);
+  const sales=db.sales.map(x=>[x.date,x.spot,x.batchId||'Legacy/FIFO',x.qty,x.saleType||'normal',Number(x.unitRate??(Number(x.qty)?Number(x.amount||0)/Number(x.qty):0)),Number(x.amount||0)]);
+  const family=db.familyDistributions.map(x=>[x.date,x.spot||'Central',x.batchId||'',x.qty,x.note||'',Number(x.qty||0)*batchCost(x.batchId)]);
   const stock=['Central','Spot 1','Spot 2','Spot 3'].flatMap(sp=>batchRows(sp==='Central'?null:sp).map(b=>[sp,b.batchId,b.date,b.qty,b.unitCost,b.qty*b.unitCost]));
-  const months=[...new Set([...db.purchases,...db.sales,...db.expenses].map(x=>(x.date||'').slice(0,7)).filter(Boolean))].sort();
-  const daily=[...new Set([...db.purchases,...db.sales,...db.familyDistributions,...db.wastage].map(x=>x.date).filter(Boolean))].sort().map(d=>{const x=dailyBatchSummary(d);return [d,sum(db.purchases.filter(p=>p.date===d),'qty'),sum(db.purchases.filter(p=>p.date===d),'cost'),x.qty,x.revenue,x.cost,x.grossProfit,x.familyQty,x.wasteQty];});
+  const allDates=[...new Set([...db.purchases,...db.sales,...db.payments,...db.expenses,...db.familyDistributions,...db.wastage,...db.distributions].map(x=>x.date).filter(Boolean))].sort();
+  const daily=allDates.map(d=>{const x=dailyBatchSummary(d);const dp=db.purchases.filter(p=>p.date===d);return [d,sum(dp,'qty'),sum(dp,'cost'),x.qty,x.revenue,x.cost,x.grossProfit,x.familyQty,x.wasteQty];});
+  const months=[...new Set([...db.purchases,...db.sales,...db.expenses,...db.payments,...db.wastage,...db.familyDistributions,...db.attendance].map(x=>(x.date||'').slice(0,7)).filter(Boolean).concat(Object.keys(db.stockOpenings||{})))].sort();
   const monthly=months.map(m=>{const pr=profitFor(m);return [m,sum(monthRecords('purchases',m),'qty'),sum(monthRecords('purchases',m),'cost'),sum(monthRecords('sales',m),'qty'),sum(monthRecords('sales',m),'amount'),pr.costConsumed,pr.salary,pr.other,pr.profit,pr.missing.join('; ')];});
   const spots=['Spot 1','Spot 2','Spot 3'].map(sp=>[sp,getSpotStock(sp),sum(db.sales.filter(x=>x.spot===sp),'qty'),sum(db.familyDistributions.filter(x=>x.spot===sp),'qty'),sum(db.wastage.filter(x=>x.spot===sp),'qty')]);
-  const expenses=db.expenses.map(x=>[x.date,x.category,x.description||'',x.cashAmount??x.amount??0,x.onlineAmount??0,Number(x.cashAmount??x.amount??0)+Number(x.onlineAmount??0)]);
+  const expenses=db.expenses.map(x=>[x.date,x.category,x.description||'',Number(x.cashAmount??x.amount??0),Number(x.onlineAmount??0),Number(x.cashAmount??x.amount??0)+Number(x.onlineAmount??0)]);
   const waste=db.wastage.map(x=>[x.date,x.spot||'Central',x.batchId||'Legacy/FIFO',x.qty,x.reason||'']);
   const payments=db.payments.map(x=>[x.date,x.spot,x.mode,x.note||'',x.amount]);
-  const xml=`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet('Daily Summary',['Date','Purchased Qty','Purchase Cost','Sold Qty','Sales Revenue','Batch COGS','Batch Gross Profit','Family Qty','Wastage Qty'],daily)}${sheet('Purchase Register',['Date','Batch','Supplier','Quantity','Purchase Cost','Transport','Landed Cost/Coconut','Spot 1','Spot 2','Spot 3'],purchases)}${sheet('Sales Register',['Date','Spot','Batch','Quantity','Sale Type','Selling Rate/Coconut','Sales Amount'],sales)}${sheet('Batch-wise Stock',['Location','Batch','Purchase Date','Remaining Qty','Cost/Coconut','Remaining Stock Value'],stock)}${sheet('Family Distribution',['Date','Location','Batch','Quantity','Note','Cost Value'],family)}${sheet('Wastage Register',['Date','Location','Batch','Quantity','Reason'],waste)}${sheet('Spot-wise Stock',['Spot','Remaining Stock','Sold Qty','Family Qty','Wastage Qty'],spots)}${sheet('Expenses',['Date','Category','Description','Cash','Online','Total'],expenses)}${sheet('Payments',['Date','Account/Spot','Mode','Note','Amount'],payments)}${sheet('Monthly Profit',['Month','Purchase Qty','Purchase Cost','Sales Qty','Sales Revenue','COGS (existing monthly method)','Salary','Other Expenses','Estimated Profit','Review Notes'],monthly)}</Workbook>`;
-  download('coconut-business-reports-'+new Date().toISOString().slice(0,10)+'.xls',xml,'application/vnd.ms-excel;charset=utf-8');
+  const distributions=db.distributions.map(x=>[x.date,x.batchId,x.spot,x.qtyGiven,x.qtySold,Number(x.amount||0),x.note||'',Number(x.qtyGiven||0)-Number(x.qtySold||0)]);
+  const staff=db.staff.map(x=>[x.id,x.name,x.salary,x.spot||'']);
+  const attendance=db.attendance.map(x=>[x.date,x.employeeName||'',x.employeeId||'',x.status||'']);
+  const adjustments=db.stockAdjustments.map(x=>[x.date,x.direction,x.qty,x.note||'']);
+  const openings=Object.keys(db.stockOpenings||{}).sort().map(m=>[m,db.stockOpenings[m].qty,db.stockOpenings[m].value,db.stockOpenings[m].updatedAt||'']);
+  const sheets=[
+    sheet('Daily Summary',['Date','Purchased Qty','Purchase Cost (₹)','Sold Qty','Sales Revenue (₹)','Batch COGS (₹)','Batch Gross Profit (₹)','Family Qty','Wastage Qty'],daily),
+    sheet('Purchase Register',['Date','Batch','Supplier','Quantity','Purchase Cost (₹)','Transport (₹)','Landed Cost/Coconut (₹)','Spot 1 Initial Allocation','Spot 2 Initial Allocation','Spot 3 Initial Allocation','Cash Paid (₹)','Online Paid (₹)'],purchases),
+    sheet('Sales Register',['Date','Spot','Batch','Quantity','Sale Type','Selling Rate/Coconut (₹)','Sales Amount (₹)'],sales),
+    sheet('Batch-wise Stock',['Location','Batch','Purchase Date','Remaining Qty','Cost/Coconut (₹)','Remaining Stock Value (₹)'],stock),
+    sheet('Family Distribution',['Date','Location','Batch','Quantity','Note','Cost Value (₹)'],family),
+    sheet('Wastage Register',['Date','Location','Batch','Quantity','Reason'],waste),
+    sheet('Spot-wise Stock',['Spot','Remaining Stock','Sold Qty','Family Qty','Wastage Qty'],spots),
+    sheet('Expenses',['Date','Category','Description','Cash (₹)','Online (₹)','Total (₹)'],expenses),
+    sheet('Payments',['Date','Account/Spot','Mode','Note','Amount (₹)'],payments),
+    sheet('Monthly Profit',['Month','Purchase Qty','Purchase Cost (₹)','Sales Qty','Sales Revenue (₹)','COGS (₹)','Salary (₹)','Other Expenses (₹)','Estimated Profit (₹)','Review Notes'],monthly),
+    sheet('Batch Distribution',['Date','Batch','Spot','Quantity Given','Quantity Sold','Money Received (₹)','Note','Remaining Qty'],distributions),
+    sheet('Staff Register',['Employee ID','Employee Name','Monthly Salary (₹)','Assigned Spot'],staff),
+    sheet('Attendance',['Date','Employee Name','Employee ID','Status'],attendance),
+    sheet('Stock Adjustments',['Date','Direction','Quantity','Note'],adjustments),
+    sheet('Opening Stock',['Month','Opening Quantity','Opening Value (₹)','Last Updated'],openings)
+  ];
+  const styles=`<Styles><Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/><Font ss:FontName="Arial" ss:Size="10"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/></Style><Style ss:ID="Header"><Alignment ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="Arial" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#174B39" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0F3327"/></Borders></Style><Style ss:ID="Number"><NumberFormat ss:Format="General"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/></Style></Styles>`;
+  const xml=`<?xml version="1.0" encoding="UTF-8"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet" xmlns:x="urn:schemas-microsoft-com:office:excel">${styles}${sheets.join('')}</Workbook>`;
+  download('coconut-business-reports-'+new Date().toISOString().slice(0,10)+'.xls','\ufeff'+xml,'application/vnd.ms-excel;charset=utf-8');
 }
 
 function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
