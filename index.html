@@ -73,13 +73,13 @@ td,th{text-align:left;padding:8px 5px;border-bottom:1px solid #e4ece6;vertical-a
 <script>
 'use strict';
 const KEY='coconut-business-preview-v3', OLD='coconut-business-preview-v2', OLDER='coconut-business-preview-v1';
-const blank=()=>({purchases:[],sales:[],payments:[],staff:[],attendance:[],expenses:[],wastage:[],familyDistributions:[],stockOpenings:{},stockAdjustments:[],meta:{version:6,monthlyComplete:{}}});
+const blank=()=>({purchases:[],sales:[],payments:[],staff:[],attendance:[],expenses:[],wastage:[],familyDistributions:[],distributions:[],stockOpenings:{},stockAdjustments:[],meta:{version:6,monthlyComplete:{}}});
 
 let db;
 try{db=JSON.parse(localStorage.getItem(KEY)||'null')||JSON.parse(localStorage.getItem(OLD)||'null')||JSON.parse(localStorage.getItem(OLDER)||'null')||blank()}catch(e){db=blank()}
 try{const legacy=JSON.parse(localStorage.getItem(OLDER)||'null');if(legacy){for(const k of ['purchases','sales','payments','staff','attendance','expenses'])if(Array.isArray(legacy[k])&&(!Array.isArray(db[k])||db[k].length===0))db[k]=legacy[k]}}catch(e){}
 const base=blank(); for(const k of Object.keys(base)){if(db[k]===undefined)db[k]=base[k]}
-for(const k of ['purchases','sales','payments','staff','attendance','expenses','wastage','familyDistributions','stockAdjustments'])if(!Array.isArray(db[k]))db[k]=[];
+for(const k of ['purchases','sales','payments','staff','attendance','expenses','wastage','familyDistributions','distributions','stockAdjustments'])if(!Array.isArray(db[k]))db[k]=[];
 if(!db.stockOpenings||typeof db.stockOpenings!=='object')db.stockOpenings={};
 db.meta=db.meta||{version:6,monthlyComplete:{}};
 
@@ -142,15 +142,15 @@ function getPurchaseDist(p){
 }
 function getSpotStock(spotName){
   const key = spotName==='Spot 1'?'spot1':spotName==='Spot 2'?'spot2':'spot3';
-  const dist = sum(db.purchases, key);
-  const sold = sum(db.sales.filter(x=>x.spot===spotName), 'qty');
+  const dist = sum(db.distributions.filter(x=>x.spot===spotName), 'qtyGiven');
+  const sold = sum(db.distributions.filter(x=>x.spot===spotName), 'qtySold') + sum(db.sales.filter(x=>x.spot===spotName), 'qty');
   const wasted = sum(db.wastage.filter(x=>x.spot===spotName), 'qty');
   const family = sum(db.familyDistributions.filter(x=>x.spot===spotName), 'qty');
   return dist - sold - wasted - family;
 }
 function getCentralStock(){
   const bought = sum(db.purchases, 'qty');
-  const distAll = sum(db.purchases,'spot1') + sum(db.purchases,'spot2') + sum(db.purchases,'spot3');
+  const distAll = sum(db.distributions,'qtyGiven') + sum(db.purchases,'spot1') + sum(db.purchases,'spot2') + sum(db.purchases,'spot3');
   const unassignedWastage = sum(db.wastage.filter(x=>!x.spot||x.spot==='Central'), 'qty');
   const familyCentral = sum(db.familyDistributions.filter(x=>!x.spot||x.spot==='Central'), 'qty');
   const adjIn = sum(db.stockAdjustments.filter(x=>x.direction==='in'), 'qty');
@@ -158,7 +158,7 @@ function getCentralStock(){
   return bought - distAll - unassignedWastage - familyCentral + adjIn - adjOut;
 }
 function availableStock(){
-  return sum(db.purchases,'qty') - sum(db.sales,'qty') - sum(db.wastage,'qty') - sum(db.familyDistributions,'qty')
+  return sum(db.purchases,'qty') - sum(db.distributions,'qtyGiven') - sum(db.purchases,'spot1') - sum(db.purchases,'spot2') - sum(db.purchases,'spot3') - sum(db.sales,'qty') - sum(db.wastage,'qty') - sum(db.familyDistributions,'qty')
     + sum(db.stockAdjustments.filter(x=>x.direction==='in'),'qty')
     - sum(db.stockAdjustments.filter(x=>x.direction==='out'),'qty');
 }
@@ -191,13 +191,14 @@ function batchRows(spot, throughDate='9999-99-99'){
     batchId:p.batchId||(`Batch ${i+1} - ${p.date||''}`),
     date:p.date||'',
     supplier:p.supplier||'',
-    allocatedQty:key?Number(p[key]||0):Math.max(0,Number(p.qty||0)-Number(p.spot1||0)-Number(p.spot2||0)-Number(p.spot3||0)),
-    qty:key?Number(p[key]||0):Math.max(0,Number(p.qty||0)-Number(p.spot1||0)-Number(p.spot2||0)-Number(p.spot3||0)),
+    allocatedQty:key?sum(db.distributions.filter(d=>d.batchId===p.batchId&&d.spot===spot),'qtyGiven'):Math.max(0,Number(p.qty||0)-sum(db.distributions.filter(d=>d.batchId===p.batchId),'qtyGiven')),
+    qty:key?sum(db.distributions.filter(d=>d.batchId===p.batchId&&d.spot===spot),'qtyGiven'):Math.max(0,Number(p.qty||0)-sum(db.distributions.filter(d=>d.batchId===p.batchId),'qtyGiven')),
     unitCost:(Number(p.cost||0)+Number(p.transport||0))/Math.max(1,Number(p.qty||0)),
     purchaseQty:Number(p.qty||0),cost:Number(p.cost||0),transport:Number(p.transport||0)
   })).filter(x=>x.allocatedQty>0);
 
   const outs=[];
+  if(spot)for(const x of db.distributions.filter(x=>(x.date||'')<=throughDate&&x.spot===spot))outs.push({...x,qty:x.qtySold||0,_kind:'sale'});
   for(const x of db.sales.filter(x=>(x.date||'')<=throughDate&&(!spot||x.spot===spot)))outs.push({...x,_kind:'sale'});
   for(const x of db.wastage.filter(x=>(x.date||'')<=throughDate&&(!spot||!x.spot||x.spot===spot)))outs.push({...x,_kind:'waste'});
   for(const x of db.familyDistributions.filter(x=>(x.date||'')<=throughDate&&(!spot||x.spot===spot)))outs.push({...x,_kind:'family'});
@@ -367,7 +368,7 @@ function profitFor(month){
 }
 
 const specs={
-  purchase:{bucket:'purchases',fields:[['date','Date','date'],['qty','Total Quantity','number'],['cost','Purchase cost (₹)','number'],['transport','Transport cost (₹)','number'],['spot1','Spot 1 Qty','number'],['spot2','Spot 2 Qty','number'],['spot3','Spot 3 Qty','number'],['cashPaid','Cash Payment (₹)','number'],['onlinePaid','Online Payment (₹)','number'],['supplier','Supplier','text']],label:'purchase'},
+  purchase:{bucket:'purchases',fields:[['date','Date','date'],['qty','Total Quantity','number'],['cost','Purchase cost (₹)','number'],['transport','Transport cost (₹)','number'],['cashPaid','Cash Payment (₹)','number'],['onlinePaid','Online Payment (₹)','number'],['supplier','Supplier','text']],label:'purchase'},
   sale:{bucket:'sales',fields:[['date','Date','date'],['spot','Spot','select'],['batchId','Batch','text'],['qty','Quantity','number'],['unitRate','Rate per coconut (₹)','number'],['amount','Sales amount (₹)','number']],label:'sale'},
   payment:{bucket:'payments',fields:[['date','Date','date'],['spot','Account / spot','select'],['mode','Mode','select'],['amount','Amount (₹)','number'],['note','Note','text']],label:'payment'},
   expense:{bucket:'expenses',fields:[['date','Date','date'],['category','Category','select'],['description','Description','text'],['cashAmount','Cash Amount (₹)','number'],['onlineAmount','Online Amount (₹)','number']],label:'expense'},
@@ -377,6 +378,7 @@ const specs={
 };
 
 function editRecord(type,index){
+  if(type==='distribution'){const row=db.distributions[index];if(!row)return;const date=prompt('Date',row.date);if(date===null)return;const qtyGiven=Number(prompt('Quantity given',row.qtyGiven));const qtySold=Number(prompt('Quantity sold',row.qtySold));const amount=Number(prompt('Money received',row.amount));if(!date||qtyGiven<=0||qtySold<0||qtySold>qtyGiven||amount<0)return alert('Invalid values');Object.assign(row,{date,qtyGiven,qtySold,amount});persist();return;}
   const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
   const vals={...row};
   for(const [key,label,kind] of spec.fields){
@@ -398,6 +400,7 @@ function editRecord(type,index){
   db[spec.bucket][index]=vals;persist();
 }
 function deleteRecord(type,index){
+  if(type==='distribution'){if(confirm('Delete this distribution entry?')){db.distributions.splice(index,1);persist()}return;}
   const spec=specs[type],row=db[spec.bucket]?.[index];if(!row)return;
   if(confirm(`Delete this ${spec.label} record? This cannot be undone unless you have a backup.`)){db[spec.bucket].splice(index,1);persist()}
 }
@@ -474,7 +477,7 @@ function render(){
     ['dashboard','Dashboard',true],
     ['purchase','Purchase',isPartner()],
     ['batches','Batch Ledger',isPartner()],
-    ['sales','Sales',true],
+    ['distribution','Batch-wise Distribution',isPartner()],
     ['payments','Payments',isPartner()],
     ['stock','Stock & Wastage',true],
     ['expenses','Tempo & Expenses',isPartner()],
@@ -532,13 +535,6 @@ function render(){
           <div class="spot"><div class="muted">Landed cost per coconut</div><div class="big" id="previewUnitCost">₹0</div><small class="muted">(Purchase + transport) ÷ quantity</small></div>
           ${field('Supplier (Optional)','supplier','text','',false)}
         </div>
-        <h4>Spot Distribution (Must not exceed Total Quantity)</h4>
-        <div class="grid4">
-          ${field('Spot 1 Qty','spot1','number','0')}
-          ${field('Spot 2 Qty','spot2','number','0')}
-          ${field('Spot 3 Qty','spot3','number','0')}
-          <div class="spot"><div class="muted">Central Stock Remaining</div><div class="big" id="previewCentral">0</div></div>
-        </div>
         <h4>Payment Split (Single Transaction)</h4>
         <div class="grid">
           ${field('Cash Payment (₹)','cashPaid','number','0')}
@@ -556,13 +552,37 @@ function render(){
       ${history('purchase',null,x=>{
         const d=getPurchaseDist(x);
         const payCash=Number(x.cashPaid||0), payOnline=Number(x.onlinePaid||0);
-        return [safe(x.date),safe(x.batchId||'—'),x.qty,money(x.cost),money((Number(x.cost||0)+Number(x.transport||0))/Math.max(1,Number(x.qty||0))),x.transport===undefined?'<b>Missing</b>':money(x.transport),`S1:${d.s1} S2:${d.s2} S3:${d.s3} C:${d.central}`,`Cash:${money(payCash)}<br>Online:${money(payOnline)}<br><b>Total:${money(payCash+payOnline)}</b>`,safe(x.supplier||'—')];
+        return [safe(x.date),safe(x.batchId||'—'),x.qty,money(x.cost),money((Number(x.cost||0)+Number(x.transport||0))/Math.max(1,Number(x.qty||0))),x.transport===undefined?'<b>Missing</b>':money(x.transport),`S1:${sum(db.distributions.filter(z=>z.batchId===x.batchId&&z.spot==='Spot 1'),'qtyGiven')} S2:${sum(db.distributions.filter(z=>z.batchId===x.batchId&&z.spot==='Spot 2'),'qtyGiven')} S3:${sum(db.distributions.filter(z=>z.batchId===x.batchId&&z.spot==='Spot 3'),'qtyGiven')} C:${Math.max(0,Number(x.qty||0)-sum(db.distributions.filter(z=>z.batchId===x.batchId),'qtyGiven'))}`,`Cash:${money(payCash)}<br>Online:${money(payOnline)}<br><b>Total:${money(payCash+payOnline)}</b>`,safe(x.supplier||'—')];
       },['Date','Batch','Qty','Purchase Cost','Landed Cost/Coconut','Transport','Distribution','Payment','Supplier'])}
     </div>`;
   }
 
   if(current==='batches'){
     h=batchLedgerHtml(selectedDate);
+  }
+
+  if(current==='distribution'){
+    const batches=db.purchases.map((b,i)=>{const given=sum(db.distributions.filter(x=>x.batchId===b.batchId),'qtyGiven');return {b,i,left:Number(b.qty||0)-given}}).filter(x=>x.left>0);
+    const spots=['Spot 1','Spot 2','Spot 3'];
+    h=`<div class="card"><h3>Batch-wise Distribution</h3>
+      <p class="muted">प्रत्येक batch मधून कोणत्याही दिवशी, प्रत्येक spot ला अनेक वेळा माल देता येईल. विक्री व मिळालेली रक्कम याच नोंदीत भरा.</p>
+      <form id="distributionForm"><div class="grid">
+        ${field('Distribution Date','distDate','date',selectedDate)}
+        <label class="field">Purchase Batch<select name="batchId" required>${batches.map(x=>`<option value="${safe(x.b.batchId)}">${safe(x.b.batchId)} · ${x.left} available</option>`).join('')}</select></label>
+        <label class="field">Spot<select name="spot"><option>Spot 1</option><option>Spot 2</option><option>Spot 3</option></select></label>
+        ${field('Quantity Given / Distributed','qtyGiven')}
+        ${field('Quantity Sold','qtySold')}
+        ${field('Money Received (₹)','amount','number','0')}
+        ${field('Wastage / Discount note (Optional)','note','text','',false)}
+      </div><button class="save">Save Distribution Entry</button></form>
+      <div class="notice">Batch मधील उरलेला Central Stock: ${sum(db.purchases,'qty')-sum(db.distributions,'qtyGiven')-sum(db.purchases,'spot1')-sum(db.purchases,'spot2')-sum(db.purchases,'spot3')} coconuts</div>
+    </div>`;
+    for(const spot of spots){
+      const rows=db.distributions.map((x,i)=>({x,i})).filter(o=>o.x.spot===spot).sort((a,b)=>(a.x.date||'').localeCompare(b.x.date||''));
+      const sold=sum(rows.map(o=>o.x),'qtySold'), given=sum(rows.map(o=>o.x),'qtyGiven'), received=sum(rows.map(o=>o.x),'amount');
+      h+=`<div class="card"><h3>${spot}</h3><p>Given: <b>${given}</b> · Sold: <b>${sold}</b> · Remaining: <b>${given-sold}</b> · Received: <b>${money(received)}</b></p>
+      ${table(rows.map(o=>[safe(o.x.date),safe(o.x.batchId),o.x.qtyGiven,o.x.qtySold,o.x.qtyGiven-o.x.qtySold,money(o.x.amount),safe(o.x.note||'—'),actionButtons('distribution',o.i)]),['Date','Batch','Given','Sold','Remaining','Received','Note','Actions'])}</div>`;
+    }
   }
 
   if(current==='sales'){
@@ -831,7 +851,7 @@ function render(){
     <div class="card"><h3>CSV Export</h3>
       <div class="actions">
         <button class="save" data-csv="all">Export All Records (CSV)</button>
-        ${['purchases','sales','payments','expenses','attendance','wastage','familyDistributions','staff'].map(k=>`<button data-csv="${k}">Export ${k} CSV</button>`).join('')}
+        ${['purchases','distributions','payments','expenses','attendance','wastage','familyDistributions','staff'].map(k=>`<button data-csv="${k}">Export ${k} CSV</button>`).join('')}
       </div>
     </div>`;
   }
@@ -856,7 +876,7 @@ function render(){
       const pt=document.getElementById('previewPayTotal');
       if(pt) pt.textContent = money(cp+op);
     };
-    ['date','qty','cost','transport','spot1','spot2','spot3','cashPaid','onlinePaid'].forEach(i=>{const el=document.getElementById(i);if(el)el.oninput=calcP});
+    ['date','qty','cost','transport','cashPaid','onlinePaid'].forEach(i=>{const el=document.getElementById(i);if(el)el.oninput=calcP});
   }
 
   if(current==='sales'){
@@ -905,14 +925,23 @@ function render(){
   const form=(fid,fn)=>{const f=document.getElementById(fid);if(f)f.onsubmit=e=>{e.preventDefault();try{fn(new FormData(f))}catch(err){alert(err.message||'Could not save.')}}};
   form('purchase',f=>{
     const qty=+f.get('qty'), cost=+f.get('cost'), transport=+f.get('transport');
-    const spot1=+f.get('spot1'), spot2=+f.get('spot2'), spot3=+f.get('spot3');
     const cashPaid=+f.get('cashPaid'), onlinePaid=+f.get('onlinePaid');
     const dt=f.get('date');
     if(qty<=0||cost<0||transport<0)return alert('Enter valid quantity and costs.');
-    if(spot1+spot2+spot3>qty)return alert('Total Spot Distribution cannot exceed Total Purchase Quantity.');
     const batchLabel=`Batch ${db.purchases.length+1} - ${dt}`;
-    db.purchases.push({id:id(),batchId:batchLabel,date:dt,qty,cost,transport,unitCost:(cost+transport)/qty,spot1,spot2,spot3,cashPaid,onlinePaid,supplier:f.get('supplier')});
+    db.purchases.push({id:id(),batchId:batchLabel,date:dt,qty,cost,transport,unitCost:(cost+transport)/qty,spot1:0,spot2:0,spot3:0,cashPaid,onlinePaid,supplier:f.get('supplier')});
     persist();
+  });
+
+  form('distributionForm',f=>{
+    const date=f.get('distDate'),batchId=f.get('batchId'),spot=f.get('spot');
+    const qtyGiven=Number(f.get('qtyGiven')||0),qtySold=Number(f.get('qtySold')||0),amount=Number(f.get('amount')||0);
+    const purchased=db.purchases.find(x=>x.batchId===batchId);
+    const already=sum(db.distributions.filter(x=>x.batchId===batchId),'qtyGiven');
+    if(!purchased||qtyGiven<=0||qtyGiven>Number(purchased.qty||0)-already)throw new Error('या batch मध्ये एवढा शिल्लक stock उपलब्ध नाही.');
+    if(qtySold<0||qtySold>qtyGiven)throw new Error('विक्रीचे प्रमाण दिलेल्या प्रमाणापेक्षा जास्त असू शकत नाही.');
+    db.distributions.push({id:id(),date,batchId,spot,qtyGiven,qtySold,amount,note:f.get('note')||''});
+    selectedDate=date;persist();
   });
 
   form('sale',f=>{
@@ -1076,4 +1105,3 @@ render();
 </script>
 </body>
 </html>
-
